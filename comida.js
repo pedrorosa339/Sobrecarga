@@ -138,8 +138,10 @@ const PASILLO=[['Especias y salsas',/aceite|salsa|mostaza|vinagre|sal$|miel|caca
   ['Fruta y verdura',/plátano|manzana|pera|fresa|frambuesa|arándano|frutos rojos|naranja|mandarina|limón|lima|kiwi|mango|piña|melón|sandía|melocotón|higos|cereza|ciruela|papaya|tomate|cebolla|zanahoria|pimiento|calabac|calabaza|berenjena|espinaca|lechuga|pepino|patata|boniato|judías|espárrago|apio|ajo|hinojo|hojas|rabanito|aguacate|brotes|maíz dulce|perejil|eneldo/]];
 const pasillo=n=>/tomate (triturado|troceado|seco)/.test(n)?'Despensa':PASILLO.find(([,r])=>r.test(n))?.[0]||'Despensa';
 function compra(r){const usos={};for(const d of fechas(r))for(const e of Object.values(menu(d)))if(raw.food[e.id])usos[e.id]=(usos[e.id]||0)+e.q;
-  const G={},otros=new Set(),platos=[];
-  for(const[id,t]of Object.entries(usos)){const x=raw.food[id],rac=x.n||1,veces=rac>1?Math.max(1,Math.ceil(t/rac-.26)):t;platos.push(`${x.name}${veces===1?'':` (×${kg(veces)})`}`);
+  const G={},otros=new Set(),platos=[],mias=raw.state.compra?.rac||{};
+  for(const id of new Set([...Object.keys(usos),...Object.keys(mias)])){const x=raw.food[id];if(!x)continue;
+    const rac=x.n||1,t=usos[id]||0,plan=t?(rac>1?Math.max(1,Math.ceil(t/rac-.26))*rac:t):0,n=mias[id]??plan,veces=n/rac;
+    platos.push({id,name:x.name,n,rac,cambiado:id in mias});if(!veces)continue;
     const L=x.txt||(x.ing||[]).map(i=>`${i.g} g de ${i.name}`);if(!L.length){otros.add('ingredientes de '+x.name);continue}
     for(const l of L){if(/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(l))continue;
       const m=l.match(/^(\d+(?:[.,]\d+)?)\s*(g|ml)\b\s*(?:de )?(.+)$/i);
@@ -149,19 +151,25 @@ function compra(r){const usos={};for(const d of fechas(r))for(const e of Object.
   for(const n of raw.state.compra?.extra||[])items.push({key:'+'+n,n,q:'',p:'Añadido por ti',mio:true});
   const orden=['Fruta y verdura','Carne y pescado','Lácteos y huevos','Despensa','Especias y salsas','Añadido por ti'];
   items.sort((a,b)=>orden.indexOf(a.p)-orden.indexOf(b.p)||a.n.localeCompare(b.n,'es'));
-  return{items,otros:[...otros].sort(),platos:platos.sort()}}
+  return{items,otros:[...otros].sort(),platos:platos.sort((a,b)=>a.name.localeCompare(b.name,'es'))}}
+const hallados=()=>{const q=(S.f.rq||'').trim().toLowerCase();if(!q)return'';const L=FOODS().filter(x=>(x.txt||x.ing?.length)&&x.name.toLowerCase().includes(q)).slice(0,6);
+  return L.length?`<div class="list">${L.map(x=>`<button class="it" data-a="cradd" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span class="r">Poner</span></button>`).join('')}</div>`:'<p class="dim">No hay ninguno con ese nombre.</p>'};
+function raciones(C){const boton=`<p><button data-a="cracver" aria-pressed="${!!S.f.ver}" style="width:100%">Raciones y tuppers</button></p>`;if(!S.f.ver)return boton;
+  return boton+`<div class="card">${C.platos.map(x=>`<div style="margin-bottom:14px"><p style="margin:0 0 6px">${esc(x.name)}${x.rac>1?` <span class="dim">(la receta da ${kg(x.rac)})</span>`:''}</p><div class="step"><button data-a="crmenos" data-v="${esc(x.id)}" aria-label="Menos raciones de ${esc(x.name)}">−</button><output>${kg(x.n)} ${x.n===1?'ración':'raciones'}</output><button data-a="crmas" data-v="${esc(x.id)}" aria-label="Más raciones de ${esc(x.name)}">+</button></div></div>`).join('')}
+  <label for="c-rq">Añadir otro plato para tuppers</label><input id="c-rq" data-crq autocomplete="off" value="${esc(S.f.rq||'')}"><div id="crres">${hallados()}</div>
+  ${C.platos.some(x=>x.cambiado)?'<p><button data-a="crplan">Volver a las del plan</button></p>':''}<p class="dim">Si haces más raciones que las de la receta, puede que no quepan en el vaso: cocina en varias tandas.</p></div>`}
+const setRac=(id,f)=>{const x=compra(S.f.r).platos.find(p=>p.id===id);if(x)setCompra({rac:{...raw.state.compra?.rac,[id]:Math.max(0,f(x.n))}})};
 function listaCompra(){const r=S.f.r,h=tabs('shop')+'<h1>Compra</h1>',g=nutri();
   let m=`<div class="chips" role="group" aria-label="Para cuántos días">${Object.entries(RANGO).map(([k,n])=>`<button data-a="crango" data-v="${k}" aria-pressed="${r===k}">${n}</button>`).join('')}</div>`;
   if(!g.kcal||!g.fase||!FOODS().some(x=>x.fase))return[h,m+'<div class="note"><p>Para hacer la lista, importa tu recetario y guarda una fase en tus objetivos.</p><button data-a="cgogoal">Elegir objetivos</button></div>'];
   const F=fechas(r),C=compra(r),ok=new Set(raw.state.compra?.ok||[]),faltan=C.items.filter(x=>!ok.has(x.key)).length;
-  m+=`<p class="dim">Para las comidas del ${fd(F[0])} al ${fd(F.at(-1))}. Te faltan ${faltan} de ${C.items.length} productos. Toca lo que ya tengas.</p>`;
+  m+=`<p class="dim">Para las comidas del ${fd(F[0])} al ${fd(F.at(-1))}. Te faltan ${faltan} de ${C.items.length} productos. Toca lo que ya tengas.</p>`+raciones(C);
   let p='';C.items.forEach((x,i)=>{if(x.p!==p){m+=`${p?'</div>':''}<h2>${x.p}</h2><div class="list">`;p=x.p}
     m+=`<button class="it ex" style="grid-template-columns:34px minmax(0,1fr) auto" data-a="ctick" data-v="${i}" aria-pressed="false"><span class="dot ${ok.has(x.key)?'on':''}" style="grid-row:auto" aria-label="${ok.has(x.key)?'Comprado':'Pendiente'}">${ok.has(x.key)?'✓':''}</span><b>${esc(x.n)}</b><span class="r">${x.q}</span></button>`});
   if(p)m+='</div>';
   if(C.otros.length)m+=`<h2>Revisa que tienes</h2><div class="card"><p>${esc(C.otros.join(', '))}.</p></div>`;
   m+=`<div class="card"><label for="c-extra" style="margin-top:0">Añadir otra cosa</label><input id="c-extra" data-cf="extra" autocomplete="off" value=""><p><button data-a="cextra">Añadir a la lista</button></p></div>
-  <button class="go" data-a="cshare">Compartir la lista</button><div class="row" style="margin-top:8px"><button data-a="cclean">Desmarcar todo</button>${raw.state.compra?.extra?.length?'<button data-a="cnoextra">Quitar lo que añadí</button>':''}</div>
-  <h2>Platos incluidos</h2><div class="card">${C.platos.map(n=>`<p>${esc(n)}</p>`).join('')}<p class="dim">Las recetas de varias raciones se cuentan en lotes completos.</p></div>`;
+  <button class="go" data-a="cshare">Compartir la lista</button><div class="row" style="margin-top:8px"><button data-a="cclean">Desmarcar todo</button>${raw.state.compra?.extra?.length?'<button data-a="cnoextra">Quitar lo que añadí</button>':''}</div>`;
   return[h,m]}
 const setCompra=o=>put('state','compra',{ok:[],extra:[],...raw.state.compra,...o});
 
@@ -270,6 +278,10 @@ const A={
  cswap(v){S.sw={...S.sw,[v]:(S.sw?.[v]||0)+1}},
  ctipo(v){put('state','dia-'+date(),{t:v});if(raw.state['menu-'+date()])generar(date())},
  cgodia(){go(null)},
+ cracver(){S.f.ver=!S.f.ver},
+ crmas(v){setRac(v,n=>Math.floor(n)+1)},crmenos(v){setRac(v,n=>Math.ceil(n)-1)},
+ cradd(v){const x=raw.food[v];S.f.rq='';setRac(v,n=>n+(x.n||1));if(!raw.state.compra?.rac?.[v])setCompra({rac:{...raw.state.compra?.rac,[v]:x.n||1}})},
+ crplan(){setCompra({rac:{}})},
  cgoshop(){const r=S.f?.r||'7';fechas('7').forEach(asegurar);go({v:'shop',r})},
  crango(v){S.f.r=v;fechas(v).forEach(asegurar)},
  ctick(v){const k=compra(S.f.r).items[+v].key,ok=new Set(raw.state.compra?.ok||[]);ok.has(k)?ok.delete(k):ok.add(k);setCompra({ok:[...ok]})},
@@ -310,6 +322,7 @@ return{A,importar,
   after(){if(S.tab==='com'&&S.f?.v==='scan')camera();else stop()},
   input(t){const F=S.f;
     if(t.dataset.cq!==undefined){F.q=t.value;$('cres').innerHTML=results()}
+    else if(t.dataset.crq!==undefined){F.rq=t.value;$('crres').innerHTML=hallados()}
     else if(t.dataset.ciq!==undefined){F.iq=t.value;$('cing').innerHTML=ingList()}
     else if(t.dataset.cg!==undefined){F.d.ing[t.dataset.cg].g=t.value;$('cprev').innerHTML=prevDish()}
     else if(t.dataset.cf&&F?.d){F.d[t.dataset.cf]=t.value;
