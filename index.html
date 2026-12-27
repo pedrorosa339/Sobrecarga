@@ -138,11 +138,21 @@ const say=t=>{$('msg').textContent=t};
 const DAYS=()=>Object.entries(raw.days).map(([id,d])=>({id,...d})).sort((a,b)=>a.order-b.order),
  EXS=d=>Object.entries(raw.ex).map(([id,e])=>({id,...e})).filter(e=>!d||e.day===d).sort((a,b)=>a.order-b.order),
  SES=()=>Object.entries(raw.ses).map(([id,s])=>({id,...s})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)),
- hist=(id,before)=>SES().filter(s=>s.e?.[id]&&(!before||s.date<before)).map(s=>({...s.e[id],date:s.date,deload:s.deload}));
+ hist=(id,before)=>{const I=[id,...(raw.ex[id]?.h||[])];return SES().filter(s=>!before||s.date<before).flatMap(s=>{const k=I.find(i=>s.e?.[i]);return k?[{...s.e[k],date:s.date,deload:s.deload}]:[]})};
 const date=()=>S.date||today(),sid=()=>date()+'_'+S.day,cur=()=>raw.ses[sid()],
  dlOn=d=>{const x=raw.state.deload;return !!x&&d>=x.from&&d<x.until};
 function nextDay(){const D=DAYS(),l=SES().at(-1);if(l?.date===today()&&raw.days[l.day])return l.day;const i=l?D.findIndex(d=>d.id===l.day):-1;for(let k=1;k<=D.length;k++){const d=D[(i+k)%D.length];if(!d.off)return d.id}return D[0]?.id}
-function rx(ex){const p=plan(ex,hist(ex.id,date()),date());return(cur()?cur().deload:dlOn(date()))?light(ex,p):p}
+const ZONAS=()=>raw.state.plan?.zonas||[],
+ dolorDe=(z,d)=>Object.entries(raw.state).filter(([k,v])=>k.startsWith('dolor-')&&v.z?.[z]!=null&&k.slice(6)<=d&&days(k.slice(6),d)<=7).sort().at(-1)?.[1].z[z];
+function rx(ex){let p=plan(ex,hist(ex.id,date()),date());if(cur()?cur().deload:dlOn(date()))p=light(ex,p);
+  const n=ex.z?dolorDe(ex.z,date()):0;
+  if(n===1&&p.w)p={...p,w:Math.round(p.w*.75/ex.step)*ex.step,why:`Dolor de ${ex.z.toLowerCase()} 4 o 5: un 25 % menos de peso o menos recorrido.`};
+  if(n===2)p={...p,why:`Dolor de ${ex.z.toLowerCase()} por encima de 5, hinchazón, bloqueo o fallo: no hagas este ejercicio y consulta.`};
+  return p}
+function planCard(){const P=raw.state.plan;if(!P)return'';const w=Math.floor(days(P.from,today())/7)+1;
+  let m=`<div class="note"><p><b>${w<=4?`Semana ${w} de 4.`:'Las 4 semanas han terminado.'}</b> ${esc(w<=4?P.semanas[w>1?1:0]:P.fin)}</p>${(P.notas||[]).map(t=>`<p class="dim">${esc(t)}</p>`).join('')}</div>`;
+  if(ZONAS().length)m+=`<div class="card"><b>Dolor de hoy (0 a 10)</b>${ZONAS().map((z,i)=>`<p style="margin:10px 0 4px">${esc(z)}</p><div class="opt" style="margin-bottom:0">${['0 a 3','4 o 5','Más de 5'].map((t,v)=>`<button data-a="pain" data-v="${i}-${v}" aria-pressed="${raw.state['dolor-'+today()]?.z?.[z]===v}">${t}</button>`).join('')}</div>`).join('')}<p class="dim">Con 0 a 3 y normal a la mañana siguiente, progresa. Hinchazón, bloqueo o fallo de la articulación cuentan como más de 5.</p></div>`;
+  return m}
 function draft(ex){const k=sid()+'|'+ex.id;if(S.draft[k]?.u)return S.draft[k];
   const s=cur()?.e?.[ex.id],p=rx(ex);
   return S.draft[k]=s?{w:kg(s.w),reps:[...s.reps],done:s.reps.map(()=>true),rir:s.rir}:{w:p.w==null?(ex.kind==='corporal'?'0':''):kg(p.w),reps:[...p.t],done:p.t.map(()=>false),rir:null}}
@@ -162,7 +172,8 @@ function art(k,w){const f=(x,y,a,b,c,r=3)=>`<rect x="${x}" y="${y}" width="${a}"
 const headArt=(ex,d)=>{const w=num(d.w);return`<div class="big">${w==null?'¿Peso?':W(w,ex.kind).replace(/ kg$/,' <small>kg</small>')}</div>`};
 const reps=t=>t.join(' · ');
 function status(ex){const h=hist(ex.id),p=plan(ex,h,today());return{h,p,txt:{new:'Sin datos',up:'Sube peso',reset:'Estancado: baja un escalón',push:'Falta esfuerzo',rep:p.stall?`${p.stall} ses. sin mejorar`:'Progresando',back:'Tras descarga',gap:'Parado'}[p.kind]}}
-function stuck(){const A=EXS().map(e=>status(e)).filter(s=>s.h.length&&days(s.h.at(-1).date,today())<=14),n=A.filter(s=>s.p.kind==='reset'||s.p.stall>=2).length;return n>=2&&n>=A.length/2?n:0}
+const activos=()=>EXS().filter(e=>!raw.days[e.day]?.off);
+function stuck(){const A=activos().map(e=>status(e)).filter(s=>s.h.length&&days(s.h.at(-1).date,today())<=14),n=A.filter(s=>s.p.kind==='reset'||s.p.stall>=2).length;return n>=2&&n>=A.length/2?n:0}
 
 const fdl=s=>{const t=new Date(s+'T12:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});return t[0].toUpperCase()+t.slice(1)};
 function ficha(ex){const d=draft(ex),p=rx(ex),n=d.done.filter(Boolean).length,saved=cur()?.e?.[ex.id];
@@ -180,9 +191,10 @@ function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=EXS(S.
   const ex=L.find(e=>e.id===S.act);if(ex)return ficha(ex);S.act=null;
   const n=L.filter(done).length,h=`<h1>${date()===today()?'Hoy':'Registrar'}</h1><p>${fdl(date())}</p>`;
   let m=S.date?`<div class="note row sp"><span>Estás apuntando otro día.</span><button data-a="now">Volver a hoy</button></div>`:'';
-  m+=`<div class="chips" role="group" aria-label="Sesión">${D.map(d=>`<button data-a="day" data-v="${esc(d.id)}" aria-pressed="${d.id===S.day}">${esc(d.name)}</button>`).join('')}</div>
+  m+=`<div class="chips" role="group" aria-label="Sesión">${D.filter(d=>!raw.state.plan||!d.off||d.extra||d.id===S.day).map(d=>`<button data-a="day" data-v="${esc(d.id)}" aria-pressed="${d.id===S.day}">${esc(d.name)}</button>`).join('')}</div>
   <div class="hero"><h2 style="margin:0;font-size:28px">${esc(raw.days[S.day]?.name)}</h2><p>${!L.length?'Sin ejercicios. Añádelos en Rutina.':n===L.length?'Entreno completo y guardado.':n?`${n} de ${L.length} ejercicios guardados`:`${L.length} ejercicios por hacer`}</p><div class="bar"><i style="width:${L.length?n/L.length*100:0}%"></i></div></div>`;
   if(L.length)m+=`<div class="list">${L.map(e=>{const s=done(e),p=s?null:rx(e);return`<button class="it ex" data-a="act" data-v="${esc(e.id)}"><span class="dot ${s?'on':''}" aria-label="${s?'Guardado':'Pendiente'}">${s?'✓':''}</span><b>${esc(e.name)}</b><span class="r">${s?W(s.w,e.kind):p.w==null?'—':W(p.w,e.kind)}</span><span>${s?`Hecho: ${reps(s.reps)}`:`Toca ${reps(p.t)}`}</span><span></span></button>`}).join('')}</div>`;
+  if(date()===today())m+=planCard();
   const st=stuck();
   if(dlOn(today()))m+=`<div class="note"><p><b>Estás de descarga</b> hasta el ${fd(raw.state.deload.until)}. Mitad de series y menos peso.</p><button data-a="dl0">Terminar la descarga</button></div>`;
   else if(st)m+=`<div class="note"><p><b>${st} ejercicios atascados a la vez.</b> Suele ser cansancio acumulado o poco descanso y comida, más que falta de fuerza. Una semana ligera puede ayudarte a comprobarlo.</p><button data-a="dl1">Empezar 7 días de descarga</button></div>`;
@@ -208,7 +220,7 @@ function calendario(){const t=today();S.sd=S.sd||t;S.month=S.month||S.sd.slice(0
   return['<h1>Calendario</h1><p>Cada punto es una sesión guardada.</p>',m]}
 
 const pt=(h,k)=>h.map(s=>({d:s.date,v:k==='corporal'?Math.max(...s.reps):Math.max(...s.reps.map(r=>s.w*(1+r/30)))}));
-function progreso(){const X=EXS(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
+function progreso(){const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
   const ex=X.find(e=>e.id===S.sel);let m='';
   if(ex){const p=pt(hist(ex.id).filter(s=>!s.deload),ex.kind),a=p[0],b=p.at(-1);
     m=`<div class="card"><label for="sel" style="margin-top:0">Ejercicio</label><select id="sel">${H.map(e=>`<option value="${esc(e.id)}" ${e.id===S.sel?'selected':''}>${esc(e.name)} (${esc(raw.days[e.day]?.name)})</option>`).join('')}</select>
@@ -227,6 +239,11 @@ async function exportar(){const name=`sobrecarga-${today()}.json`,f=new File([JS
 async function importar(file){try{const d=JSON.parse(await file.text()),E=Object.entries(d);
     if(!E.length||!E.every(([k,v])=>/^(days|ex|ses|state|food|log|body)\/[\w-]+$/.test(k)&&v&&typeof v==='object'))throw 0;
     if(!E.some(([k])=>/^(days|ex|ses)\//.test(k)))return C.importar(file);
+    if(d['state/plan']?.merge){
+      if(!confirm('Se añadirán las sesiones del plan y tus días actuales saldrán de la rotación. Tu historial se conserva. ¿Seguir?'))return;
+      for(const x of DAYS())if(!d['days/'+x.id]){const{id,...v}=x;put('days',id,{...v,off:true,extra:false})}
+      for(const[k,v]of E){const[c,i]=k.split('/');if(k==='state/plan'){const{merge,...p}=v;put(c,i,{...p,from:raw.state.plan?.from||today()})}else put(c,i,v)}
+      S={...S,draft:{},day:null,date:null,act:null,form:null,tab:'hoy',aviso:''};LS.set('sp-draft',{});toast('Plan cargado');render();return}
     for(const c of['food','log','body'])if(!E.some(([k])=>k.startsWith(c+'/')))for(const p in pend)if(p.startsWith(c+'/'))d[p]=pend[p];
     const g=pend['state/nutri'];if(g&&!d['state/nutri'])d['state/nutri']=g;
     if(DAYS().length&&!confirm('Se sustituirá todo lo que hay en la app por el contenido de la copia. ¿Seguir?'))return;
@@ -293,7 +310,7 @@ const typing=()=>/^(INPUT|SELECT)$/.test(document.activeElement?.tagName);
 let late=false;const soft=()=>{if(typing())late=true;else{late=false;render()}};
 document.addEventListener('focusout',()=>setTimeout(()=>late&&soft(),250));
 const exNow=()=>({id:S.act,...raw.ex[S.act]}),putEx=(e)=>{const{id,...d}=e;put('ex',id,d)};
-const redraft=id=>{for(const k in S.draft)if(k.endsWith('|'+id)&&!S.draft[k].done.some(Boolean))delete S.draft[k]};
+const redraft=id=>{for(const k in S.draft)if((!id||k.endsWith('|'+id))&&!S.draft[k].done.some(Boolean))delete S.draft[k]};
 const A={
  exp(){exportar()},
  rskip(){stopRest();tick()},
@@ -306,7 +323,7 @@ const A={
  day(v){S.day=v;S.act=null},act(v){S.act=v;scrollTo(0,0)},
  'w-'(){bump(-1)},'w+'(){bump(1)},
  'r-'(i){const d=draft(exNow()),was=d.done[i];d.u=1;d.reps[i]=Math.max(0,d.reps[i]-1);d.done[i]=d.reps[i]>0;if(!was&&d.done[i])startRest(exNow())},'r+'(i){const d=draft(exNow()),was=d.done[i];d.u=1;d.reps[i]++;d.done[i]=true;if(!was)startRest(exNow())},
- ok(i){const d=draft(exNow());d.u=1;d.done[i]=!d.done[i]&&d.reps[i]>0;if(d.done[i])startRest(exNow())},rir(v){const d=draft(exNow());d.u=1;d.rir=d.rir===+v?null:+v},
+ ok(i){const d=draft(exNow());d.u=1;d.done[i]=!d.done[i]&&d.reps[i]>0;if(d.done[i])startRest(exNow())},pain(v){const[i,n]=v.split('-').map(Number),z=ZONAS()[i],k='dolor-'+today(),o=raw.state[k]?.z||{};put('state',k,{z:{...o,[z]:n}});redraft()},rir(v){const d=draft(exNow());d.u=1;d.rir=d.rir===+v?null:+v},
  save(){const ex=exNow(),d=draft(ex),w=num(d.w),r=d.reps.filter((x,i)=>d.done[i]);if(w==null||!r.length)return;
   const s=cur()||{date:date(),day:S.day,dayName:raw.days[S.day].name,ts:Date.now(),deload:dlOn(date()),e:{}};
   put('ses',sid(),{...s,e:{...s.e,[ex.id]:{name:ex.name,w,reps:r,rir:d.rir,n:rx(ex).t.length,lo:ex.lo}}});delete S.draft[sid()+'|'+ex.id];S.act=null;scrollTo(0,0);if(pend['ses/'+sid()]?.e?.[ex.id])toast(`✓ ${ex.name} guardado`)},
