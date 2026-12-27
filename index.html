@@ -327,7 +327,11 @@ const A={
  ddel(v){if(S.del!==v)return S.del=v;EXS(v).forEach(e=>put('ex',e.id,null));put('days',v,null);S.del=S.ren=null},
  tpl(v){const T=v==='x'?[['Día 1']]:TPL[v][2];T.forEach(([n,...L],i)=>{const d=uid();L.forEach((e,j)=>put('ex',uid(),{...e,day:d,order:j}));put('days',d,{name:n,order:i})});S.tab=v==='x'?'rut':'hoy';S.day=null;scrollTo(0,0)}
 };
-const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render});Object.assign(A,C.A);
+// Qué entreno hay un día: lo guardado, o (solo hoy) el que toca. null si no se sabe.
+const diaEntreno=f=>{const L=SES().filter(s=>s.date===f);
+  if(L.length)return{hecho:true,nombre:L.map(s=>s.dayName).join(' + '),series:sum(L.map(s=>sum(Object.values(s.e||{}).map(e=>e.reps.length))))};
+  const id=f===today()?nextDay():null,d=raw.days[id];return d?{hecho:false,nombre:d.name,series:sum(EXS(id).map(e=>e.sets))}:null};
+const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render,diaEntreno});Object.assign(A,C.A);
 function bump(k){const e=exNow(),d=draft(e);d.u=1;d.w=kg(Math.max(0,(num(d.w)??(e.kind==='barra'?20:0))+k*e.step))}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const y=scrollY,sel=b.dataset.v===undefined?`[data-a="${b.dataset.a}"]`:`[data-a="${b.dataset.a}"][data-v="${b.dataset.v}"]`;const was=snap();A[b.dataset.a](b.dataset.v);if(b.dataset.a!=='back')track(was);late=false;render();if(b.dataset.a==='back')scrollTo(0,backY);if(!['tab','act','save','edit','tpl','dl1','back','pick','regd'].includes(b.dataset.a)&&!/^c(go|pick|padd|qadd|dsave|gsave)/.test(b.dataset.a))scrollTo(0,y);document.querySelector(sel)?.focus({preventScroll:true})});
 document.addEventListener('input',ev=>{const t=ev.target;C.input(t);
