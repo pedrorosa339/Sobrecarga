@@ -34,7 +34,7 @@ function cuerpo(){const d=date(),x=raw.body[d]||{},a=avg(d),
   return`<h2>Peso y cintura</h2><div class="card"><div class="g3" style="grid-template-columns:1fr 1fr">${field('bw','Peso (kg)',x.w?kg(x.w):'')}${field('bc','Cintura (cm)',x.waist?kg(x.waist):'')}</div>
     <p><button data-a="cbody">Guardar medidas</button></p>${a.n?`<p>Media de 7 días: <b>${kg(r1(a.v))} kg</b> <span class="dim">(${a.n} ${a.n>1?'pesajes':'pesaje'})</span></p>`:'<p class="dim">Pésate en ayunas varios días a la semana. Importa la media, no un día suelto.</p>'}${svg}</div>`}
 function dia(){const d=date(),L=logs(d),t=total(L),g=goal(d),base=nutri();
-  const h=`<h1>Comida</h1><div class="row sp"><button data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div>`;
+  const h=tabs('dia')+`<h1>Comida</h1><div class="row sp"><button data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div>`;
   let m=`<div class="hero">${meter('Proteína',t.p,g.p,'g')}${meter('Calorías',t.kcal,g.kcal,'kcal')}<p class="dim">Hidratos ${r0(t.c)} g · Grasa ${r0(t.f)} g</p>${extra(d)?`<p class="dim">Objetivo de hoy: ${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}<button class="link" data-a="cgogoal">${g.kcal?'Cambiar objetivos':'Poner mis objetivos'}</button></div>
   <button class="go" data-a="cgoadd">Añadir comida</button><p><button data-a="cgoplan" style="width:100%">Ver y preparar mañana</button></p>`;
   if(L.length)m+=`<div class="list" style="margin-top:12px">${L.map(x=>`<div class="it"><b>${esc(x.name)}</b><button class="link bad" data-a="cdel" data-v="${esc(x.id)}">${S.del===x.id?'¿Seguro?':'Quitar'}</button><span>${amount(x.qty,x.unit)} · ${r0(x.p)} g prot · ${r0(x.kcal)} kcal</span></div>`).join('')}</div>`;
@@ -105,7 +105,7 @@ function calendarioComidas(){const d=S.f.d,g=goal(d),t=tipoDia(d),ses=sesion(d),
   else m+=`<div class="list">${comidas(d,false)}</div><p class="dim">Total: ${r0(T.kcal)} de ${g.kcal} kcal · ${r0(T.p)} de ${g.p} g de proteína</p><button class="link" data-a="cpredo">Rehacer este día</button>
     <h2>${d===today()?'Para preparar':'Déjalo preparado'}</h2>${preparar(d)}${suplementos(d)}`;
   m+=`<h2>Mi semana</h2><p class="dim">Toca un día para cambiarlo entre entreno, funcional y descanso.</p><div class="list">${['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((n,i)=>`<button class="it" data-a="cweek" data-v="${i}"><b>${n}</b><span class="r">${TIPO[semana()[i]]}</span></button>`).join('')}</div>`;
-  return[back()+'<h1>Plan de comidas</h1>',m]}
+  return[tabs('plan')+'<h1>Plan de comidas</h1>',m]}
 
 // ---------- suplementos (consejos generales, no una pauta médica)
 const link=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
@@ -121,6 +121,49 @@ function suplementos(d){const t=tipoDia(d),entrena=t!=='des',L=[];
   L.push(['Creatina (si la tomas o quieres empezar)',`${link('https://pmc.ncbi.nlm.nih.gov/articles/PMC7871530','3 a 5 g al día')}, también en descanso, sin fase de carga.`]);
   L.push(['Melatonina (si la tomas)',`No subas la dosis. En España ${link('https://www.farmaceuticos.com/wp-content/uploads/2026/09/INFOGRAFIA-COMPLEMENTOSALIMENTICIOS-MAGNESIO-OMEGA3-MELATONINA-2026.pdf','desde 2 mg se considera medicamento')}: coméntalo con tu médico.`]);
   return`<h2>Suplementos ${d===today()?'hoy':'ese día'}</h2><div class="card">${L.map(([n,x])=>`<p><b>${n}.</b> ${x}</p>`).join('')}<p class="dim">Consejo general. Consulta antes si tienes problemas de riñón o tensión, o tomas medicación.</p></div>`}
+
+// ---------- lista de la compra
+const tabs=c=>`<div class="opt" style="margin:0 0 8px" role="group" aria-label="Apartado de comida">${[['dia','Día','cgodia'],['plan','Plan','cgoplan'],['shop','Compra','cgoshop']].map(([k,n,a])=>`<button data-a="${a}" aria-pressed="${k===c}">${n}</button>`).join('')}</div>`;
+const RANGO={'3':'3 días',lv:'Hasta el viernes','7':'7 días'};
+function fechas(r){const L=[];if(r==='lv'){for(let n=1;n<=7;n++){const d=shift(today(),n),w=wd(d);if(w<5)L.push(d);if(L.length&&w>=4)break}}else for(let n=1;n<=+r;n++)L.push(shift(today(),n));return L}
+// Junta nombres que son el mismo producto en la tienda.
+function producto(n){let s=n.toLowerCase().replace(/\([^)]*\)/g,' ').split(/,| \+ /)[0];
+  s=s.replace(/\s+(en (dados|tiras|rodajas|láminas|medias lunas|trozos|filetes|medallones|lonchas|taco|\d)|sin (piel|espinas|hueso|cáscara|parte)|limpi[oa]s?|pelad[oa]s?|crud[oa]s?|escurrid[oa]s?|para |muy |y escurrid|ya |medianas?|pequeñ[oa]s?|de 1|obtenida|refrigerado|ajustar|según|seg[uú]n).*$/,'').replace(/\s+/g,' ').trim();
+  if(/^aceite(?!.*sésamo)/.test(s))return'aceite de oliva';if(/^(copos( finos)? de )?avena/.test(s))return'avena';if(/^leche( semidesnatada)?$/.test(s))return'leche semidesnatada';
+  if(/^whey/.test(s))return'whey';if(/^skyr/.test(s))return'skyr';if(/^yogur (natural )?0 ?%/.test(s))return'yogur 0%';if(/^huevo/.test(s))return'huevo';if(/^claras/.test(s))return'claras';
+  if(/^cebolla(?! roja)/.test(s))return'cebolla';if(/^patatas?\b/.test(s))return'patata';if(/^agua\b/.test(s))return'';return s}
+const PASILLO=[['Especias y salsas',/aceite|salsa|mostaza|vinagre|sal$|miel|cacao|caldo|hummus|tahini|levadura|gelatina|azúcar|chocolate|crema de cacahuete|semillas|sésamo|aceitunas|tinta|pulpa/],
+  ['Carne y pescado',/pollo|pavo|ternera|cerdo|cordero|conejo|jamón|hamburguesa|salmón|merluza|bacalao|atún|bonito|gambas|langostinos|mejill|almeja|cangrejo|calamar|sepia|pulpo|vieiras|trucha|lubina|dorada|sardin|caballa|anchoas|boquerones|rape/],
+  ['Lácteos y huevos',/leche(?! de coco)|yogur|skyr|queso|mozzarella|parmesano|kéfir|huevo|claras|whey/],
+  ['Fruta y verdura',/plátano|manzana|pera|fresa|frambuesa|arándano|frutos rojos|naranja|mandarina|limón|lima|kiwi|mango|piña|melón|sandía|melocotón|higos|cereza|ciruela|papaya|tomate|cebolla|zanahoria|pimiento|calabac|calabaza|berenjena|espinaca|lechuga|pepino|patata|boniato|judías|espárrago|apio|ajo|hinojo|hojas|rabanito|aguacate|brotes|maíz dulce|perejil|eneldo/]];
+const pasillo=n=>/tomate (triturado|troceado|seco)/.test(n)?'Despensa':PASILLO.find(([,r])=>r.test(n))?.[0]||'Despensa';
+function compra(r){const usos={};for(const d of fechas(r))for(const e of Object.values(menu(d)))if(raw.food[e.id])usos[e.id]=(usos[e.id]||0)+e.q;
+  const G={},otros=new Set(),platos=[];
+  for(const[id,t]of Object.entries(usos)){const x=raw.food[id],rac=x.n||1,veces=rac>1?Math.max(1,Math.ceil(t/rac-.26)):t;platos.push(`${x.name}${veces===1?'':` (×${kg(veces)})`}`);
+    const L=x.txt||(x.ing||[]).map(i=>`${i.g} g de ${i.name}`);if(!L.length){otros.add('ingredientes de '+x.name);continue}
+    for(const l of L){if(/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(l))continue;
+      const m=l.match(/^(\d+(?:[.,]\d+)?)\s*(g|ml)\b\s*(?:de )?(.+)$/i);
+      if(m){const n=producto(m[3]);if(!n)continue;const k=n+'|'+m[2].toLowerCase();G[k]=(G[k]||0)+parseFloat(m[1].replace(',','.'))*veces}
+      else for(let p of l.split(/[;,]| y /)){p=p.toLowerCase().replace(/al gusto|opcional|^\s*[\d\/.,-]+\s*(g |ml )?(de )?(dientes?|hojas?|pizcas?|cucharaditas?|ramas?|tiras?|cabeza)?( de)?/g,'').trim();if(p&&!/\bagua\b|^hielo/.test(p))otros.add(p)}}}
+  const items=Object.entries(G).map(([k,v])=>{const[n,u]=k.split('|'),c=Math.ceil(v/5)*5;return{key:k,n:n[0].toUpperCase()+n.slice(1),q:c>=1000?`${kg(Math.round(c/100)/10)} ${u==='g'?'kg':'l'}`:`${c} ${u}`,p:pasillo(n)}});
+  for(const n of raw.state.compra?.extra||[])items.push({key:'+'+n,n,q:'',p:'Añadido por ti',mio:true});
+  const orden=['Fruta y verdura','Carne y pescado','Lácteos y huevos','Despensa','Especias y salsas','Añadido por ti'];
+  items.sort((a,b)=>orden.indexOf(a.p)-orden.indexOf(b.p)||a.n.localeCompare(b.n,'es'));
+  return{items,otros:[...otros].sort(),platos:platos.sort()}}
+function listaCompra(){const r=S.f.r,h=tabs('shop')+'<h1>Compra</h1>',g=nutri();
+  let m=`<div class="chips" role="group" aria-label="Para cuántos días">${Object.entries(RANGO).map(([k,n])=>`<button data-a="crango" data-v="${k}" aria-pressed="${r===k}">${n}</button>`).join('')}</div>`;
+  if(!g.kcal||!g.fase||!FOODS().some(x=>x.fase))return[h,m+'<div class="note"><p>Para hacer la lista, importa tu recetario y guarda una fase en tus objetivos.</p><button data-a="cgogoal">Elegir objetivos</button></div>'];
+  const F=fechas(r),C=compra(r),ok=new Set(raw.state.compra?.ok||[]),faltan=C.items.filter(x=>!ok.has(x.key)).length;
+  m+=`<p class="dim">Para las comidas del ${fd(F[0])} al ${fd(F.at(-1))}. Te faltan ${faltan} de ${C.items.length} productos. Toca lo que ya tengas.</p>`;
+  let p='';C.items.forEach((x,i)=>{if(x.p!==p){m+=`${p?'</div>':''}<h2>${x.p}</h2><div class="list">`;p=x.p}
+    m+=`<button class="it ex" style="grid-template-columns:34px minmax(0,1fr) auto" data-a="ctick" data-v="${i}" aria-pressed="false"><span class="dot ${ok.has(x.key)?'on':''}" style="grid-row:auto" aria-label="${ok.has(x.key)?'Comprado':'Pendiente'}">${ok.has(x.key)?'✓':''}</span><b>${esc(x.n)}</b><span class="r">${x.q}</span></button>`});
+  if(p)m+='</div>';
+  if(C.otros.length)m+=`<h2>Revisa que tienes</h2><div class="card"><p>${esc(C.otros.join(', '))}.</p></div>`;
+  m+=`<div class="card"><label for="c-extra" style="margin-top:0">Añadir otra cosa</label><input id="c-extra" data-cf="extra" autocomplete="off" value=""><p><button data-a="cextra">Añadir a la lista</button></p></div>
+  <button class="go" data-a="cshare">Compartir la lista</button><div class="row" style="margin-top:8px"><button data-a="cclean">Desmarcar todo</button>${raw.state.compra?.extra?.length?'<button data-a="cnoextra">Quitar lo que añadí</button>':''}</div>
+  <h2>Platos incluidos</h2><div class="card">${C.platos.map(n=>`<p>${esc(n)}</p>`).join('')}<p class="dim">Las recetas de varias raciones se cuentan en lotes completos.</p></div>`;
+  return[h,m]}
+const setCompra=o=>put('state','compra',{ok:[],extra:[],...raw.state.compra,...o});
 
 // ---------- ficha de receta
 function receta(){const x=findFood(S.f.id),q=S.f.qty,o=per(x,q),txt=x.txt||[],paso=t=>/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(t);
@@ -226,6 +269,14 @@ const A={
  cgorec(v){go({v:'rec',id:v,qty:1,...(S.f?{}:{from:date()})})},
  cswap(v){S.sw={...S.sw,[v]:(S.sw?.[v]||0)+1}},
  ctipo(v){put('state','dia-'+date(),{t:v});if(raw.state['menu-'+date()])generar(date())},
+ cgodia(){go(null)},
+ cgoshop(){const r=S.f?.r||'7';fechas('7').forEach(asegurar);go({v:'shop',r})},
+ crango(v){S.f.r=v;fechas(v).forEach(asegurar)},
+ ctick(v){const k=compra(S.f.r).items[+v].key,ok=new Set(raw.state.compra?.ok||[]);ok.has(k)?ok.delete(k):ok.add(k);setCompra({ok:[...ok]})},
+ cextra(){const n=document.getElementById('c-extra').value.trim();if(n)setCompra({extra:[...new Set([...(raw.state.compra?.extra||[]),n])]})},
+ cclean(){setCompra({ok:[]})},cnoextra(){setCompra({extra:[]})},
+ cshare(){const C=compra(S.f.r),ok=new Set(raw.state.compra?.ok||[]),t='Compra:\n'+C.items.filter(x=>!ok.has(x.key)).map(x=>`- ${x.n} ${x.q}`.trim()).join('\n');
+   (navigator.share?navigator.share({text:t}):navigator.clipboard.writeText(t).then(()=>toast('✓ Lista copiada'))).catch(()=>{})},
  cgoplan(){const d=shift(today(),1);asegurar(d);go({v:'plan',d})},
  cpday(v){asegurar(v);S.f.d=v},
  cptipo(v){put('state','dia-'+S.f.d,{t:v});generar(S.f.d)},
@@ -255,7 +306,7 @@ const A={
 };
 const $=id=>document.getElementById(id);
 return{A,importar,
-  view(){return({add,prod,dish,quick,goal:goals,scan,rec:receta,plan:calendarioComidas})[S.f?.v]?.()??dia()},
+  view(){return({add,prod,dish,quick,goal:goals,scan,rec:receta,plan:calendarioComidas,shop:listaCompra})[S.f?.v]?.()??dia()},
   after(){if(S.tab==='com'&&S.f?.v==='scan')camera();else stop()},
   input(t){const F=S.f;
     if(t.dataset.cq!==undefined){F.q=t.value;$('cres').innerHTML=results()}
