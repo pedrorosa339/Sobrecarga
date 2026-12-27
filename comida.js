@@ -75,7 +75,8 @@ const menu=d=>raw.state['menu-'+d]?.m||{};
 const dura=x=>+(x.txt?.find(t=>t.startsWith('Conservación:'))?.match(/(\d+) día/)?.[1]||0);
 const seguidos=(d,k,id)=>{let n=0;for(let f=shift(d,-1);menu(f)[k]?.id===id;f=shift(f,-1))n++;return n};
 const preEntreno=d=>tipoDia(d)==='des'?null:FOODS().filter(x=>x.cat==='pre').sort((a,b)=>(b.used||0)-(a.used||0))[0];
-const fijo=k=>{const id=raw.state.fijos?.[k];return id&&raw.food[id]?id:null};
+// Lo elegido en la app manda; si no, el plato que el recetario trae marcado como fijo.
+const fijo=k=>{const f=raw.state.fijos;const id=f&&k in f?f[k]:Object.keys(raw.food).find(i=>raw.food[i].fijo===k);return id&&raw.food[id]?id:null};
 function candidatos(d,k,m){const g=goal(d),libres=Object.keys(SLOT).filter(s=>s!=='pre'&&!fijo(s)),part=libres.reduce((a,s)=>a+SLOT[s][1],0)||1;
   const puesto=Object.entries(m).filter(([s,e])=>(s==='pre'||e.id===fijo(s))&&raw.food[e.id]).map(([,e])=>per(raw.food[e.id],e.q)),fx=total(puesto);
   const K=Math.max(150,(g.kcal-fx.kcal)*SLOT[k][1]/part),P=Math.max(1,(g.p-fx.p)*SLOT[k][1]/part),rest=tipoDia(d)==='des';
@@ -278,7 +279,8 @@ async function importar(file){try{const d=JSON.parse(await file.text()),F=d['sta
     if(Array.isArray(F?.lista))put('state','fases',F);
     if(fx&&!raw.state.fijos)put('state','fijos',fx);
     // los planes de hoy en adelante se rehacen con lo nuevo
-    for(const k of Object.keys(raw.state))if(k.startsWith('menu-')&&k.slice(5)>=today())put('state',k,null);toast(`✓ ${E.length} platos cargados`)}
+    for(const k of Object.keys(raw.state))if(k.startsWith('menu-')&&k.slice(5)>=today())put('state',k,null);if(nutri().fase)asegurar(shift(today(),1));
+    const df=fijo('des');toast(`✓ ${E.length} platos cargados${df?`. Desayuno de siempre: ${raw.food[df].name}`:''}`)}
   catch{toast('Ese archivo no es un recetario válido.')}render()}
 
 const A={
@@ -293,7 +295,7 @@ const A={
  cfdel(){const i=S.f.id;if(S.del!==i)return S.del=i;S.del=null;put('food',i,null);go({v:'add',qty:1})},
  cgocambio(v){const P=S.f?.v==='plan'?S.f:null;go({v:'swap',k:v,d:P?P.d:date(),back:P})},
  cponer(v){const F=S.f;put('state','menu-'+F.d,{m:{...menu(F.d),[F.k]:{id:v,q:1}}});toast('✓ Cambiado');go(F.back)},
- cfijar(){const F=S.f,id=menu(F.d)[F.k].id,f={...raw.state.fijos};if(f[F.k]===id)delete f[F.k];else f[F.k]=id;put('state','fijos',f)},
+ cfijar(){const F=S.f,id=menu(F.d)[F.k].id;put('state','fijos',{...raw.state.fijos,[F.k]:fijo(F.k)===id?'':id})},
  ceditar(v){const b=S.f;A.cgodish(v);S.f.back=b},
  cgorec(v){go({v:'rec',id:v,qty:1,...(S.f?{}:{from:date()})})},
  cswap(v){S.sw={...S.sw,[v]:(S.sw?.[v]||0)+1}},
