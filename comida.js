@@ -174,12 +174,12 @@ function listaCompra(){const r=S.f.r,h=tabs('shop')+'<h1>Compra</h1>',g=nutri();
 const setCompra=o=>put('state','compra',{ok:[],extra:[],...raw.state.compra,...o});
 
 // ---------- ficha de receta
-function receta(){const x=findFood(S.f.id),q=S.f.qty,o=per(x,q),txt=x.txt||[],paso=t=>/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(t);
+function receta(){const x=findFood(S.f.id),q=S.f.qty,o=per(x,q),txt=x.txt||(x.ing||[]).map(i=>`${i.g} g de ${i.name}`),paso=t=>/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(t);
   return[back('Volver')+`<h1>${esc(x.name)}</h1>`,`<div class="card"><p><b>${r0(o.kcal)} kcal · ${r0(o.p)} g de proteína</b><br><span class="dim">Hidratos ${r0(o.c)} g · Grasa ${r0(o.f)} g${x.min?` · ${x.min} min`:''}</span></p>
   <div class="row" role="group" aria-label="Raciones"><span class="dim">Raciones</span>${[.5,1,1.5,2].map(v=>`<button data-a="cqty" data-v="${v}" aria-pressed="${q===v}">${kg(v)}</button>`).join('')}</div></div>
   ${S.f.from>today()?'':`<button class="go" data-a="cpick" data-v="${esc(x.id)}">Apuntar</button>`}
   <h2>Ingredientes del lote (${kg(x.n||1)} ${x.n>1?'raciones':'ración'})</h2><div class="card"><ul style="margin:0;padding-left:18px">${txt.filter(t=>!paso(t)).map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
-  ${txt.some(paso)?`<h2>Preparación</h2><div class="card">${txt.filter(paso).map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:''}<p class="dim">Macros estimados con datos genéricos. Ninguna ficha está probada en cocina.</p>`]}
+  ${x.src==='recetario'&&!txt.some(paso)?'<div class="note"><p>Para ver los pasos, actualiza tu recetario en «Añadir comida».</p></div>':''}${txt.some(paso)?`<h2>Preparación en la Thermomix</h2><div class="card">${txt.filter(paso).map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:''}<p class="dim">Macros estimados con datos genéricos. Ninguna ficha está probada en cocina.</p>`]}
 
 // ---------- añadir
 function matches(){const F=S.f,norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=norm(F.q||'').split(/\s+/).filter(Boolean);
@@ -258,7 +258,8 @@ async function importar(file){try{const d=JSON.parse(await file.text()),F=d['sta
     if(!E.length||!E.every(([k,v])=>/^food\/[\w-]+$/.test(k)&&v&&typeof v.name==='string'&&COLS.every(c=>Number.isFinite(v[c]))))throw 0;
     // las recetas de la edición anterior que ya no están se quitan
     for(const x of FOODS())if(x.src==='recetario'&&!d['food/'+x.id])put('food',x.id,null);
-    for(const[k,v]of E){const id=k.slice(5);put('food',id,{...v,used:raw.food[id]?.used})}
+    for(const[k,v]of E){const id=k.slice(5);if(raw.food[id]?.src==='propio')continue;// lo que hayas cambiado tú se queda
+      put('food',id,{...v,used:raw.food[id]?.used})}
     if(Array.isArray(F?.lista))put('state','fases',F);
     // los planes de hoy en adelante se rehacen con lo nuevo
     for(const k of Object.keys(raw.state))if(k.startsWith('menu-')&&k.slice(5)>=today())put('state',k,null);toast(`✓ ${E.length} platos cargados`)}
