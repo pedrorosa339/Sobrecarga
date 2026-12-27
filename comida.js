@@ -208,7 +208,9 @@ async function importar(file){try{const d=JSON.parse(await file.text()),F=d['sta
     // las recetas de la edición anterior que ya no están se quitan
     for(const x of FOODS())if(x.src==='recetario'&&!d['food/'+x.id])put('food',x.id,null);
     for(const[k,v]of E){const id=k.slice(5);put('food',id,{...v,used:raw.food[id]?.used})}
-    if(Array.isArray(F?.lista))put('state','fases',F);toast(`✓ ${E.length} platos cargados`)}
+    if(Array.isArray(F?.lista))put('state','fases',F);
+    // los planes de hoy en adelante se rehacen con lo nuevo
+    for(const k of Object.keys(raw.state))if(k.startsWith('menu-')&&k.slice(5)>=today())put('state',k,null);toast(`✓ ${E.length} platos cargados`)}
   catch{toast('Ese archivo no es un recetario válido.')}render()}
 
 const A={
@@ -223,7 +225,7 @@ const A={
  cfdel(){const i=S.f.id;if(S.del!==i)return S.del=i;S.del=null;put('food',i,null);go({v:'add',qty:1})},
  cgorec(v){go({v:'rec',id:v,qty:1,...(S.f?{}:{from:date()})})},
  cswap(v){S.sw={...S.sw,[v]:(S.sw?.[v]||0)+1}},
- ctipo(v){put('state','dia-'+date(),{t:v})},
+ ctipo(v){put('state','dia-'+date(),{t:v});if(raw.state['menu-'+date()])generar(date())},
  cgoplan(){const d=shift(today(),1);asegurar(d);go({v:'plan',d})},
  cpday(v){asegurar(v);S.f.d=v},
  cptipo(v){put('state','dia-'+S.f.d,{t:v});generar(S.f.d)},
