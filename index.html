@@ -145,12 +145,13 @@ function nextDay(){const D=DAYS(),l=SES().at(-1);if(l?.date===today()&&raw.days[
 const ZONAS=()=>raw.state.plan?.zonas||[],
  dolorDe=(z,d)=>Object.entries(raw.state).filter(([k,v])=>k.startsWith('dolor-')&&v.z?.[z]!=null&&k.slice(6)<=d&&days(k.slice(6),d)<=7).sort().at(-1)?.[1].z[z];
 function rx(ex){let p=plan(ex,hist(ex.id,date()),date());if(cur()?cur().deload:dlOn(date()))p=light(ex,p);
+  const P=raw.state.plan;if(P?.rampa&&ex.sets>=3&&days(P.from,date())<P.rampa*7)p={...p,t:p.t.slice(0,ex.sets-1)};
   const n=ex.z?dolorDe(ex.z,date()):0;
   if(n===1&&p.w)p={...p,w:Math.round(p.w*.75/ex.step)*ex.step,why:`Dolor de ${ex.z.toLowerCase()} 4 o 5: un 25 % menos de peso o menos recorrido.`};
   if(n===2)p={...p,why:`Dolor de ${ex.z.toLowerCase()} por encima de 5, hinchazón, bloqueo o fallo: no hagas este ejercicio y consulta.`};
   return p}
 function planCard(){const P=raw.state.plan;if(!P)return'';const w=Math.floor(days(P.from,today())/7)+1;
-  let m=`<div class="note"><p><b>${w<=4?`Semana ${w} de 4.`:'Las 4 semanas han terminado.'}</b> ${esc(w<=4?P.semanas[w>1?1:0]:P.fin)}</p>${(P.notas||[]).map(t=>`<p class="dim">${esc(t)}</p>`).join('')}</div>`;
+  let m=`<div class="note"><p><b>${w<=4?`Semana ${w} de 4.`:'Las 4 semanas han terminado.'}</b> ${esc(w<=4?P.semanas[Math.min(w,P.semanas.length)-1]:P.fin)}</p>${(P.notas||[]).map(t=>`<p class="dim">${esc(t)}</p>`).join('')}</div>`;
   if(ZONAS().length)m+=`<div class="card"><b>Dolor de hoy (0 a 10)</b>${ZONAS().map((z,i)=>`<p style="margin:10px 0 4px">${esc(z)}</p><div class="opt" style="margin-bottom:0">${['0 a 3','4 o 5','Más de 5'].map((t,v)=>`<button data-a="pain" data-v="${i}-${v}" aria-pressed="${raw.state['dolor-'+today()]?.z?.[z]===v}">${t}</button>`).join('')}</div>`).join('')}<p class="dim">Con 0 a 3 y normal a la mañana siguiente, progresa. Hinchazón, bloqueo o fallo de la articulación cuentan como más de 5.</p></div>`;
   return m}
 function draft(ex){const k=sid()+'|'+ex.id;if(S.draft[k]?.u)return S.draft[k];
