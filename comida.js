@@ -192,12 +192,22 @@ function listaCompra(){const r=S.f.r,h=tabs('shop')+'<h1>Compra</h1>',g=nutri();
 const setCompra=o=>put('state','compra',{ok:[],extra:[],...raw.state.compra,...o});
 
 // ---------- ficha de receta
-function receta(){const x=findFood(S.f.id),q=S.f.qty,o=per(x,q),txt=x.txt||(x.ing||[]).map(i=>`${i.g} g de ${i.name}`),paso=t=>/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(t);
+// raciones a cocinar: las mismas que en la compra si las cambiaste allí
+const cocina=x=>S.f.coc??raw.state.compra?.rac?.[x.id]??x.n??1;
+function setCocina(paso){const x=findFood(S.f.id),a=cocina(x),n=Math.max(1,paso>0?Math.floor(a)+1:Math.ceil(a)-1);S.f.coc=n;
+  if(!raw.food[x.id])return;const enCompra=x.id in(raw.state.compra?.rac||{})||fechas('7').some(d=>Object.values(menu(d)).some(e=>e.id===x.id));
+  if(enCompra)setCompra({rac:{...raw.state.compra?.rac,[x.id]:n}})}
+// cambia las cantidades en g y ml; el agua, los tiempos y las velocidades no
+function escalar(t,f,ing){if(f===1)return t;const num=v=>{const n=parseFloat(v.replace(',','.'))*f;return kg(n>=10?Math.round(n):Math.round(n*10)/10)};
+  t=t.replace(/(\d+(?:[.,]\d+)?)(\s*(?:g|ml)\b)(?!\s*(?:de )?agua)/g,(m,v,u)=>num(v)+u);
+  return ing?t.replace(/^(\d+(?:[.,]\d+)?)(?= (?!g\b|ml\b))/,(m,v)=>num(v)):t}
+function receta(){const x=findFood(S.f.id),q=S.f.qty,o=per(x,q),txt=x.txt||(x.ing||[]).map(i=>`${i.g} g de ${i.name}`),paso=t=>/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(t),n=cocina(x),f=n/(x.n||1),uni=v=>`${kg(v)} ${v===1?'ración':'raciones'}`;
   return[back('Volver')+`<h1>${esc(x.name)}</h1>`,`<div class="card"><p><b>${r0(o.kcal)} kcal · ${r0(o.p)} g de proteína</b><br><span class="dim">Hidratos ${r0(o.c)} g · Grasa ${r0(o.f)} g${x.min?` · ${x.min} min`:''}</span></p>
-  <div class="row" role="group" aria-label="Raciones"><span class="dim">Raciones</span>${[.5,1,1.5,2].map(v=>`<button data-a="cqty" data-v="${v}" aria-pressed="${q===v}">${kg(v)}</button>`).join('')}</div></div>
+  <div class="row" role="group" aria-label="Cuánto comes"><span class="dim">Comes</span>${[.5,1,1.5,2].map(v=>`<button data-a="cqty" data-v="${v}" aria-pressed="${q===v}">${kg(v)}</button>`).join('')}</div></div>
   ${S.f.from>today()?'':`<button class="go" data-a="cpick" data-v="${esc(x.id)}">Apuntar</button>`}
-  <h2>Ingredientes del lote (${kg(x.n||1)} ${x.n>1?'raciones':'ración'})</h2><div class="card"><ul style="margin:0;padding-left:18px">${txt.filter(t=>!paso(t)).map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
-  ${x.src==='recetario'&&!txt.some(paso)?'<div class="note"><p>Para ver los pasos, actualiza tu recetario en «Añadir comida».</p></div>':''}${txt.some(paso)?`<h2>Preparación en la Thermomix</h2><div class="card">${txt.filter(paso).map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:''}<p class="dim">Macros estimados con datos genéricos. Ninguna ficha está probada en cocina.</p>`]}
+  <h2>Cuántas raciones cocinas</h2><div class="card"><div class="step"><button data-a="ccocmenos" aria-label="Cocinar menos raciones">−</button><output>${uni(n)}</output><button data-a="ccocmas" aria-label="Cocinar más raciones">+</button></div>${f===1?'':`<p class="dim">La receta original da ${uni(x.n||1)}. He cambiado los gramos; los tiempos, las velocidades y el agua son los originales.${f>1?' Puede que no quepa en el vaso: cocina en tandas.':''}</p>`}</div>
+  <h2>Ingredientes (${uni(n)})</h2><div class="card"><ul style="margin:0;padding-left:18px">${txt.filter(t=>!paso(t)).map(t=>`<li>${esc(escalar(t,f,true))}</li>`).join('')}</ul></div>
+  ${x.src==='recetario'&&!txt.some(paso)?'<div class="note"><p>Para ver los pasos, actualiza tu recetario en «Añadir comida».</p></div>':''}${txt.some(paso)?`<h2>Preparación en la Thermomix</h2><div class="card">${txt.filter(paso).map(t=>`<p>${esc(escalar(t,f))}</p>`).join('')}</div>`:''}<p class="dim">Macros estimados con datos genéricos. Ninguna ficha está probada en cocina.</p>`]}
 
 // ---------- añadir
 function matches(){const F=S.f,norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=norm(F.q||'').split(/\s+/).filter(Boolean);
@@ -304,6 +314,7 @@ const A={
  ctipo(v){put('state','dia-'+date(),{t:v});if(raw.state['menu-'+date()])generar(date())},
  cgodia(){go(null)},
  cracver(){S.f.ver=!S.f.ver},
+ ccocmas(){setCocina(1)},ccocmenos(){setCocina(-1)},
  crmas(v){setRac(v,n=>Math.floor(n)+1)},crmenos(v){setRac(v,n=>Math.ceil(n)-1)},
  cradd(v){const x=raw.food[v];S.f.rq='';setRac(v,n=>n+(x.n||1));if(!raw.state.compra?.rac?.[v])setCompra({rac:{...raw.state.compra?.rac,[v]:x.n||1}})},
  crplan(){setCompra({rac:{}})},
