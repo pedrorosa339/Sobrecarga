@@ -263,6 +263,21 @@ function startRest(e){const n=restSecs(e);REST={end:Date.now()+n*1000,total:n,id
   try{ac=ac||new AudioContext();ac.resume()}catch{}wake(true);tick()}
 function stopRest(){REST=null;LS.set('sp-rest',null);wake(false)}
 setInterval(tick,250);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&REST&&!REST.done)wake(true);tick()});
+// ---------- volver atrás (botón y deslizamiento desde el borde izquierdo)
+const stack=[],snap=()=>({tab:S.tab,act:S.act,date:S.date,day:S.day,sd:S.sd,month:S.month,form:S.form,y:scrollY}),
+ key=v=>[v.tab,v.act,v.date,v.form?v.form.id||'nuevo':''].join('|');
+let backY=0;
+function track(was){if(key(was)===key(snap()))return;if(stack.length&&key(stack.at(-1))===key(snap()))stack.pop();else{stack.push(was);if(stack.length>30)stack.shift()}}
+const canBack=()=>stack.length>0||!!S.act;
+function goBack(){const p=stack.pop();S.del=S.ren=S.form=null;if(!p){S.act=null;backY=0;return}
+  Object.assign(S,{tab:p.tab,act:p.act,date:p.date,day:p.day,sd:p.sd,month:p.month});backY=p.y}
+let sx,sy,dx=0,swiping=false;
+const move=(x,anim)=>{app.style.transition=anim?'transform .18s ease-out':'';app.style.transform=x?`translateX(${x}px)`:''};
+addEventListener('touchstart',e=>{const t=e.touches[0];swiping=e.touches.length===1&&t.clientX<=36&&canBack()&&!e.target.closest('.chips');sx=t.clientX;sy=t.clientY;dx=0},{passive:true});
+addEventListener('touchmove',e=>{if(!swiping)return;const t=e.touches[0],x=t.clientX-sx,y=Math.abs(t.clientY-sy);
+  if(!dx&&y>12&&y>x){swiping=false;return}if(x>8){e.preventDefault();dx=x;move(x)}},{passive:false});
+const end=ok=>{if(!swiping)return;swiping=false;if(ok&&dx>80){document.activeElement?.blur?.();goBack();render();scrollTo(0,backY);move(0)}else{move(0,true);setTimeout(()=>move(0),200)}dx=0};
+addEventListener('touchend',()=>end(true));addEventListener('touchcancel',()=>end(false));
 const ICON={hoy:'<path d="M3 12h18M6 7v10M18 7v10M3 9v6M21 9v6"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',prog:'<path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/>',rut:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'};
 let tt;const toast=t=>{const e=$('toast');e.textContent=t;e.className='toast';clearTimeout(tt);tt=setTimeout(()=>{e.textContent='';e.className=''},2600)};
 function render(){const has=DAYS().length,tab=S.tab==='guia'?'rut':S.tab;
@@ -280,7 +295,7 @@ const A={
  rskip(){stopRest();tick()},
  radj(v){if(!REST)return;const e=raw.ex[REST.id],n=Math.max(15,(e?restSecs(e):REST.total)+ +v);REST.end=Math.max(Date.now(),REST.end)+ +v*1000;REST.total=Math.max(15,REST.total+ +v);REST.done=false;LS.set('sp-rest',REST);if(e)put('ex',REST.id,{...e,rest:n});wake(true);tick()},
  tab(v){if(v==='hoy'&&S.tab==='hoy'){S.act=null}S.tab=v;S.del=S.form=S.ren=null;scrollTo(0,0)},
- back(){S.act=S.del=null;scrollTo(0,0)},now(){S.date=S.act=S.day=null},
+ back(){goBack()},now(){S.date=S.act=S.day=null},
  pick(v){S.sd=v;S.month=v.slice(0,7);S.del=null;scrollTo(0,0)},mon(v){const[y,m]=S.month.split('-').map(Number);S.month=iso(new Date(y,m-1+ +v,1)).slice(0,7)},
  regd(){S.date=S.sd===today()?null:S.sd;S.day=S.act=null;S.tab='hoy';scrollTo(0,0)},
  delex(){if(S.del!==S.act)return S.del=S.act;S.del=null;const s=cur(),e={...s.e};delete e[S.act];delete S.draft[sid()+'|'+S.act];put('ses',sid(),Object.keys(e).length?{...s,e}:null);toast('Registro borrado')},
@@ -309,7 +324,7 @@ const A={
  tpl(v){const T=v==='x'?[['Día 1']]:TPL[v][2];T.forEach(([n,...L],i)=>{const d=uid();L.forEach((e,j)=>put('ex',uid(),{...e,day:d,order:j}));put('days',d,{name:n,order:i})});S.tab=v==='x'?'rut':'hoy';S.day=null;scrollTo(0,0)}
 };
 function bump(k){const e=exNow(),d=draft(e);d.u=1;d.w=kg(Math.max(0,(num(d.w)??(e.kind==='barra'?20:0))+k*e.step))}
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const y=scrollY,sel=b.dataset.v===undefined?`[data-a="${b.dataset.a}"]`:`[data-a="${b.dataset.a}"][data-v="${b.dataset.v}"]`;A[b.dataset.a](b.dataset.v);late=false;render();if(!['tab','act','save','edit','tpl','dl1','back','pick','regd'].includes(b.dataset.a))scrollTo(0,y);document.querySelector(sel)?.focus({preventScroll:true})});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const y=scrollY,sel=b.dataset.v===undefined?`[data-a="${b.dataset.a}"]`:`[data-a="${b.dataset.a}"][data-v="${b.dataset.v}"]`;const was=snap();A[b.dataset.a](b.dataset.v);if(b.dataset.a!=='back')track(was);late=false;render();if(b.dataset.a==='back')scrollTo(0,backY);if(!['tab','act','save','edit','tpl','dl1','back','pick','regd'].includes(b.dataset.a))scrollTo(0,y);document.querySelector(sel)?.focus({preventScroll:true})});
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='peso'){const e=exNow(),d=draft(e);d.u=1;d.w=t.value;$('art').innerHTML=headArt(e,d)+art(e.kind,num(d.w));const n=d.done.filter(Boolean).length,g=document.querySelector('[data-a=save]');g.disabled=!n||num(d.w)==null;g.textContent=num(d.w)==null?'Pon el peso':n?`Guardar ${n} ${n>1?'series':'serie'}`:'Marca las series que hagas';keep()}
   else if(t.dataset.f)S.form[t.dataset.f]=t.value});
