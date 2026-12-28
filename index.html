@@ -139,7 +139,7 @@ const COL=['days','ex','ses','state','food','log','body'],raw={days:{},ex:{},ses
 let pend=LS.get('sp-pend')||{},ready=false;
 let S={tab:'hoy',day:null,date:null,act:null,draft:LS.get('sp-draft')||{},form:null,sel:null,del:null};
 const apply=()=>{for(const p in pend){const[c,i]=p.split('/');if(!raw[c])continue;if(pend[p])raw[c][i]=pend[p];else delete raw[c][i]}};
-function put(c,i,d){const p=c+'/'+i;if(d)pend[p]=d;else{delete pend[p];delete raw[c][i]}if(!LS.set('sp-pend',pend))say('No se ha podido guardar en el móvil. Haz una copia desde Rutina y libera espacio.');apply()}
+function put(c,i,d){const p=c+'/'+i;marca();if(d)pend[p]=d;else{delete pend[p];delete raw[c][i]}if(!LS.set('sp-pend',pend))say('No se ha podido guardar en el móvil. Haz una copia desde Rutina y libera espacio.');apply()}
 const say=t=>{$('msg').textContent=t};
 const DAYS=()=>Object.entries(raw.days).map(([id,d])=>({id,...d})).sort((a,b)=>a.order-b.order),
  EXS=d=>Object.entries(raw.ex).map(([id,e])=>({id,...e})).filter(e=>!d||e.day===d).sort((a,b)=>a.order-b.order),
@@ -544,7 +544,40 @@ function chart(){const v=$('ch');if(!v)return;const e=raw.ex[S.sel],p=pt(hist(S.
   x=i=>14+i*(w-28)/(p.length-1),y=q=>h-44-(q-lo)/k*(h-88),l=p.length-1;v.setAttribute('viewBox',`0 0 ${w} ${h}`);
   v.innerHTML=`<path d="M0 ${h-26}H${w}" stroke="var(--line)"/><polyline fill="none" stroke="var(--act)" stroke-width="3" stroke-linejoin="round" points="${p.map((q,i)=>x(i)+','+y(q.v)).join(' ')}"/>`+p.map((q,i)=>`<circle cx="${x(i)}" cy="${y(q.v)}" r="4" fill="var(--act)"><title>${fd(q.d)}: ${kg(Math.round(q.v*10)/10)}</title></circle>`).join('')+`<text x="4" y="${y(p[0].v)-14}">${kg(Math.round(p[0].v))}</text><text x="${w-4}" y="${y(p[l].v)-14}" text-anchor="end" font-weight="700">${kg(Math.round(p[l].v))}</text><text x="4" y="${h-7}">${fd(p[0].d)}</text><text x="${w-4}" y="${h-7}" text-anchor="end">${fd(p[l].d)}</text>`}
 
-const copia=()=>{const c=LS.get('sp-copia');return`<h2>Copia de seguridad</h2><p>Tus datos están solo en este móvil. ${c?'Última copia: '+fd(c)+'.':'Aún no has guardado ninguna copia.'}</p><div class="row"><button data-a="exp">Guardar copia</button><label class="file">Cargar copia<input type="file" id="imp" accept=".json,application/json"></label></div>${S.aviso?`<p role="status"><b>${esc(S.aviso)}</b></p>`:''}`};
+// ---------- copia automática en un repositorio privado de GitHub y datos de Garmin
+// sp-gh {repo,token,sha,sucio,error} queda fuera de pend: la clave nunca viaja en la copia
+let GH=LS.get('sp-gh'),ghT,ghCola=Promise.resolve();
+const ghSave=()=>LS.set('sp-gh',GH),marca=()=>{if(!GH)return;GH.sucio=Date.now();ghSave();clearTimeout(ghT);ghT=setTimeout(subir,30000)};
+const gh=(ruta,o={},tipo='application/vnd.github+json')=>fetch(`https://api.github.com/repos/${GH.repo}${ruta}`,{...o,cache:'no-store',headers:{Accept:tipo,Authorization:'Bearer '+GH.token}});
+const falloGh=c=>c===401?'La clave no vale o ha caducado.':c===403?'La clave no tiene permiso de escritura en ese repositorio.':c===404?'No encuentro el repositorio. Revisa el nombre y los permisos de la clave.':`GitHub ha respondido con el error ${c}.`;
+const b64=t=>{let o='';for(const b of new Uint8Array(new TextEncoder().encode(t)))o+=String.fromCharCode(b);return btoa(o)};
+async function shaRemota(){const x=await gh('/contents/copia.json');if(x.status===404){const y=await gh('');if(!y.ok)throw y.status;return null}if(!x.ok)throw x.status;return(await x.json()).sha}
+// nunca pisa una copia que este móvil no conozca (móvil nuevo, app reinstalada): pide elegir
+function subir(forzar){return ghCola=ghCola.then(async()=>{if(!GH||!SES().length||(!GH.sucio&&!forzar))return;const marcaAntes=GH.sucio;
+  try{const sha=await shaRemota();if(sha&&sha!==GH.sha&&!forzar){GH.conflicto=true;GH.error='';ghSave();return soft()}
+    const x=await gh('/contents/copia.json',{method:'PUT',body:JSON.stringify({message:'copia '+today(),content:b64(JSON.stringify(pend)),...(sha?{sha}:{})})});if(!x.ok)throw x.status;
+    GH.sha=(await x.json()).content.sha;GH.ok=today();GH.error='';GH.conflicto=false;if(GH.sucio===marcaAntes)GH.sucio=0;ghSave();LS.set('sp-copia',today())}
+  catch(c){GH.error=typeof c==='number'?falloGh(c):'Sin conexión. Lo reintentaré.';ghSave()}soft()})}
+async function recuperar(){try{const sha=await shaRemota();if(!sha)return toast('Todavía no hay ninguna copia en GitHub.');const x=await gh('/contents/copia.json',{},'application/vnd.github.raw+json');if(!x.ok)throw x.status;
+    const t=await x.text();clearTimeout(ghT);if(await importar(new File([t],'copia.json'))===false)return;GH.sha=sha;GH.sucio=0;GH.conflicto=false;GH.error='';ghSave();render();toast('✓ Copia recuperada')}
+  catch(c){toast(typeof c==='number'?falloGh(c):'No se ha podido recuperar.')}}
+// sueño y pasos que deja el proceso diario; lo que hayas apuntado a mano manda
+async function garmin(){if(!GH)return;try{const x=await gh('/contents/garmin.json',{},'application/vnd.github.raw+json');if(!x.ok)return;let hay=false;
+    for(const[d,v]of Object.entries(await x.json())){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const a=raw.state['salud-'+d]||{},n={...a};
+      for(const k of['sueno','pasos'])if(!a[k]&&Number(v[k])>0)n[k]=Number(v[k]);if(n.sueno!==a.sueno||n.pasos!==a.pasos){put('state','salud-'+d,n);hay=true}}
+    GH.garmin=today();ghSave();if(hay)soft()}catch{}}
+async function conectar(){const repo=$('gh-repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token=$('gh-token').value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token)return toast('Escribe usuario/repositorio y la clave.');GH={repo,token};
+  try{const x=await gh('');if(!x.ok)throw x.status;if(!(await x.json()).private){GH=null;return toast('Ese repositorio es público. Usa uno privado.')}
+    ghSave();if(await shaRemota()){GH.conflicto=true;ghSave();render()}else{await subir(true);toast(GH.error||'✓ Conectado')}garmin()}
+  catch(c){GH=null;toast(typeof c==='number'?falloGh(c):'Sin conexión.')}render()}
+const nube=()=>!GH?`<div class="card"><h3>Copia automática en GitHub</h3><label for="gh-repo">Repositorio privado</label><input id="gh-repo" autocomplete="off" autocapitalize="off" placeholder="usuario/sobrecarga-datos"><label for="gh-token">Clave de GitHub</label><input id="gh-token" type="password" autocomplete="off"><p><button class="go" data-a="ghcon">Conectar</button></p><p class="dim">La clave se guarda solo en este móvil.</p></div>`
+ :`<div class="card"><h3>Copia automática en GitHub</h3><p>${esc(GH.repo)}. ${GH.ok?'Última copia: '+fd(GH.ok)+'.':'Aún sin copia.'}${GH.sucio&&GH.ok?' Hay cambios por subir.':''}</p>
+  ${GH.error?`<p class="bad">${esc(GH.error)}</p>`:''}${GH.conflicto?'<div class="note"><p><b>En GitHub hay una copia que no es de este móvil.</b> Recupérala, o sustitúyela por lo que hay aquí.</p></div>':''}
+  <p><button data-a="ghrec">Recuperar de GitHub</button> ${GH.conflicto?`<button data-a="ghpisar">${S.del==='pisar'?'¿Seguro? Sustituir':'Sustituir la de GitHub'}</button>`:'<button data-a="ghsub">Copiar ahora</button>'}</p>
+  <p><button class="link bad" data-a="ghoff">${S.del==='gh'?'¿Seguro? Desconectar':'Desconectar'}</button></p></div>`;
+
+const copia=()=>{const c=LS.get('sp-copia');return`${nube()}<h2>Copia de seguridad</h2><p>Tus datos están solo en este móvil. ${c?'Última copia: '+fd(c)+'.':'Aún no has guardado ninguna copia.'}</p><div class="row"><button data-a="exp">Guardar copia</button><label class="file">Cargar copia<input type="file" id="imp" accept=".json,application/json"></label></div>${S.aviso?`<p role="status"><b>${esc(S.aviso)}</b></p>`:''}`};
 async function exportar(){const name=`sobrecarga-${today()}.json`,f=new File([JSON.stringify(pend)],name,{type:'application/json'});
   try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}LS.set('sp-copia',today());render()}catch{}}
 async function importar(file){try{const d=JSON.parse(await file.text()),E=Object.entries(d);
@@ -557,9 +590,9 @@ async function importar(file){try{const d=JSON.parse(await file.text()),E=Object
       S={...S,draft:{},day:null,date:null,act:null,form:null,tab:'hoy',aviso:''};LS.set('sp-draft',{});toast('Plan cargado');render();return}
     for(const c of['food','log','body'])if(!E.some(([k])=>k.startsWith(c+'/')))for(const p in pend)if(p.startsWith(c+'/'))d[p]=pend[p];
     const g=pend['state/nutri'];if(g&&!d['state/nutri'])d['state/nutri']=g;
-    if(DAYS().length&&!confirm('Se sustituirá todo lo que hay en la app por el contenido de la copia. ¿Seguir?'))return;
+    if(DAYS().length&&!confirm('Se sustituirá todo lo que hay en la app por el contenido de la copia. ¿Seguir?'))return false;
     if(!LS.set('sp-pend',d))throw 0;pend=d;for(const c of COL)raw[c]={};apply();S={...S,draft:{},day:null,date:null,act:null,form:null,tab:'hoy',aviso:''};LS.set('sp-draft',{})}
-  catch{S.aviso='Ese archivo no es una copia válida de la app.';say(S.aviso)}render()}
+  catch{S.aviso='Ese archivo no es una copia válida de la app.';say(S.aviso);render();return false}render()}
 function rutina(){const F=S.form,form=()=>`<div class="note"><label for="f-name">Nombre</label><input id="f-name" data-f="name" value="${esc(F.name)}">
   <label for="f-kind">Material</label><select id="f-kind" data-f="kind">${Object.entries(KIND).map(([k,t])=>`<option value="${k}" ${k===F.kind?'selected':''}>${t}</option>`).join('')}</select>
   <label for="f-day">Día</label><select id="f-day" data-f="day">${DAYS().map(d=>`<option value="${esc(d.id)}" ${d.id===F.day?'selected':''}>${esc(d.name)}</option>`).join('')}</select>
@@ -594,7 +627,7 @@ function tick(){if(REST&&Date.now()-REST.end>60000)stopRest();const box=$('rest'
 function startRest(e){const n=restSecs(e);REST={end:Date.now()+n*1000,total:n,id:e.id,name:e.name};LS.set('sp-rest',REST);
   try{ac=ac||new AudioContext();ac.resume()}catch{}wake(true);tick()}
 function stopRest(){REST=null;LS.set('sp-rest',null);wake(false)}
-setInterval(tick,250);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&REST&&!REST.done)wake(true);tick()});
+setInterval(tick,250);setTimeout(()=>{subir();garmin()},1500);document.addEventListener('visibilitychange',()=>{if(document.hidden)subir();else garmin()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&REST&&!REST.done)wake(true);tick()});
 // ---------- volver atrás (botón y deslizamiento desde el borde izquierdo)
 const stack=[],snap=()=>({tab:S.tab,act:S.act,date:S.date,day:S.day,sd:S.sd,month:S.month,form:S.form,f:S.f,cd:S.cd,y:scrollY}),
  key=v=>[v.tab,v.act,v.date,v.form?v.form.id||'nuevo':'',v.f?.v||''].join('|');
@@ -625,6 +658,9 @@ const exNow=()=>actual(S.act),putEx=(e)=>{const{id,...d}=e;put('ex',id,d)};
 const redraft=id=>{for(const k in S.draft)if((!id||k.endsWith('|'+id))&&!S.draft[k].done.some(Boolean))delete S.draft[k]};
 const A={
  exp(){exportar()},
+ ghcon(){conectar()},ghrec(){recuperar()},async ghsub(){GH.sucio=Date.now();await subir();toast(GH.error||'✓ Copiado')},
+ async ghpisar(){if(S.del!=='pisar'){S.del='pisar';return}S.del=null;await subir(true);toast(GH.error||'✓ Copiado')},
+ ghoff(){if(S.del!=='gh'){S.del='gh';return}S.del=null;clearTimeout(ghT);GH=null;localStorage.removeItem('sp-gh')},
  rskip(){stopRest();tick()},
  radj(v){if(!REST)return;const e=raw.ex[REST.id],n=Math.max(15,(e?restSecs(e):REST.total)+ +v);REST.end=Math.max(Date.now(),REST.end)+ +v*1000;REST.total=Math.max(15,REST.total+ +v);REST.done=false;LS.set('sp-rest',REST);if(e)put('ex',REST.id,{...e,rest:n});wake(true);tick()},
  tab(v){S.check=false;if(v==='hoy'&&S.tab==='hoy'){S.act=null}S.tab=v;S.del=S.form=S.ren=S.f=null;scrollTo(0,0)},
@@ -644,7 +680,7 @@ const A={
  addset(){const d=draft(exNow());d.u=1;d.ws.push(d.ws.at(-1));d.reps.push(d.reps.at(-1));d.done.push(false)},
  ok(i){const d=draft(exNow());d.u=1;d.done[i]=!d.done[i]&&d.reps[i]>0;if(d.done[i])startRest(exNow())},pain(v){const[i,n]=v.split('-').map(Number),z=ZONAS()[i],k='dolor-'+today(),o=raw.state[k]?.z||{};put('state',k,{z:{...o,[z]:n}});redraft()},rir(v){const d=draft(exNow());d.u=1;d.rir=d.rir===+v?null:+v},
  save(){const ex=exNow(),o=ex.sub||ex.id;if(!guardar(ex))return;const L=EXS(S.day),sig=porHacer(L,o);scrollTo(0,0);if(sig){S.act=sig.id;toast(`✓ ${ex.name} guardado`)}else A.fin()},
- fin(){for(const e of pendientes(EXS(S.day)))guardar(e);const x=cur();if(!x)return toast('Marca al menos una serie.');put('ses',sid(),{...x,fin:Date.now()});S.act=null;scrollTo(0,0);toast('✓ Sesión guardada')},
+ fin(){for(const e of pendientes(EXS(S.day)))guardar(e);const x=cur();if(!x)return toast('Marca al menos una serie.');put('ses',sid(),{...x,fin:Date.now()});S.act=null;scrollTo(0,0);subir();toast('✓ Sesión guardada')},
  lista(){S.act=null;scrollTo(0,0)},
  start(){const x=raw.state['salud-'+today()]?.sueno,d=raw.state['dolor-'+today()]?.z||{};if(date()===today()&&!cur()&&(!x||ZONAS().some(z=>d[z]==null))){S.check=true;scrollTo(0,0)}else A.empezar()},
  check(){S.check=true;scrollTo(0,0)},nocheck(){S.check=false},
