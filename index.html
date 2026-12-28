@@ -178,7 +178,7 @@ function guardar(ex){const d=draft(ex),I=d.done.map((x,i)=>x?i:-1).filter(i=>i>=
   const ws=I.map(i=>num(d.ws[i])),w=Math.max(...ws),r=I.map(i=>d.reps[i]);
   const s=cur()||{date:date(),day:S.day,dayName:raw.days[S.day].name,ts:Date.now(),deload:dlOn(date()),e:{}};
   const o=ex.sub||ex.id,E=Object.fromEntries(Object.entries(s.e).filter(([k,v])=>k!==o&&v.sub!==o));
-  put('ses',sid(),{...s,e:{...E,[ex.id]:{name:ex.name,w,reps:r,...(ws.some(x=>x!==w)?{ws}:{}),rir:d.rir,n:rx(ex).t.length,lo:ex.lo,...(ex.sub?{sub:ex.sub,kind:ex.kind}:{})}}});
+  put('ses',sid(),{...s,src:undefined,e:{...E,[ex.id]:{name:ex.name,w,reps:r,...(ws.some(x=>x!==w)?{ws}:{}),rir:d.rir,n:rx(ex).t.length,lo:ex.lo,...(ex.sub?{sub:ex.sub,kind:ex.kind}:{})}}});
   delete S.draft[sid()+'|'+ex.id];return true}
 // Series marcadas que aún no se han guardado
 const pendientes=L=>L.map(e=>actual(e.id)).filter(e=>{const d=S.draft[sid()+'|'+e.id];return d?.u&&d.done.some(Boolean)});
@@ -414,7 +414,7 @@ function semanaView(){const t=today(),ini=addDays(t,-wd(t)+7*(S.wk||0)),fin=addD
   const dolor=ZONAS().map(z=>{const v=F.map(d=>raw.state['dolor-'+d]?.z?.[z]).filter(x=>x!=null);return[z,v.length?['0 a 3','4 o 5','Más de 5'][Math.max(...v)]:'sin apuntar']});
   return`<div class="card"><div class="row sp"><button data-a="wk" data-v="-1" aria-label="Semana anterior">‹</button><h3>${S.wk?`${fd(ini)} a ${fd(fin)}`:'Esta semana'}</h3><button data-a="wk" data-v="1" aria-label="Semana siguiente" ${S.wk?'':'disabled'}>›</button></div></div>
   <div class="nums"><div><b>${new Set(L.map(s=>s.date)).size}${plan?`/${plan}`:''}</b><span>días entrenados</span></div><div><b>${sets}</b><span>series</span></div><div><b>${R(we)}</b><span>peso medio (kg)</span></div></div>
-  ${S.wk?'':saludCard()+fatiga()+recuperacion()}
+  ${S.wk?'':saludCard()+cargaCard()+fatiga()+recuperacion()}
   ${zonas(ini,fin)}
   <div class="nums"><div><b>${R(ci)}</b><span>cintura (cm)</span></div><div><b>${R(su)}</b><span>horas de sueño</span></div><div><b>${pa==null?'—':new Intl.NumberFormat('es-ES').format(Math.round(pa))}</b><span>pasos al día</span></div></div>
   ${dolor.length?`<div class="card"><h3>Dolor máximo</h3>${dolor.map(([z,v])=>`<div class="row sp"><span>${esc(z)}</span><b>${v}</b></div>`).join('')}</div>`:''}`}
@@ -458,6 +458,7 @@ function llegada(){const t=today(),x=raw.state['reloj-'+t]||{},su=raw.state['sal
   if((x.nota&&x.nota<50)||(su&&su<5))ko(2,'has dormido muy mal');else if((x.nota&&x.nota<65)||(su&&su<6))ko(1,'has dormido poco');
   if(x.bateria&&x.bateria<30)ko(2,'Body Battery muy baja');else if(x.bateria&&x.bateria<50)ko(1,'Body Battery baja');
   if(x.pulso&&base&&x.pulso>=base+5)ko(1,'pulso en reposo alto');
+  if(ultimo('carga-',2)?.nivel==='VERY_HIGH')ko(1,'carga reciente muy alta');
   return{x,su,nivel:p>=3?'suave':p?'normal':'aprieta',mal}}
 function relojCard(){const g=llegada();if(!g)return GH?'<p class="dim">Sin datos de hoy del reloj. Sincroniza Garmin Connect; llegan en la siguiente pasada.</p>':'';
   const{x,su,nivel,mal}=g,[tit,col,txt]={aprieta:['Hoy puedes apretar','#4ccb4a','Busca la repetición extra y, si la técnica aguanta, deja solo 1 sin hacer.'],normal:['Hoy, normal','#ff8c1a','Cumple el plan sin buscar marcas y deja 2 repeticiones sin hacer.'],suave:['Hoy, suave','#ef3b2c','Repite el peso sin subirlo, haz una serie menos y deja 3 repeticiones sin hacer.']}[nivel];
@@ -491,7 +492,8 @@ function calendario(){const t=today();S.sd=S.sd||t;S.month=S.month||S.sd.slice(0
   let m=`<div class="card"><div class="row sp"><button data-a="mon" data-v="-1" aria-label="Mes anterior">‹</button><h3>${title[0].toUpperCase()+title.slice(1)}</h3><button data-a="mon" data-v="1" aria-label="Mes siguiente" ${S.month>=t.slice(0,7)?'disabled':''}>›</button></div><div class="month" style="margin-top:10px">${g}</div></div>
   <div class="nums"><div><b>${new Set(M.map(s=>s.date)).size}</b><span>días entrenados</span></div><div><b>${sets}</b><span>series en el mes</span></div><div><b>${A.length}</b><span>sesiones en total</span></div></div>
   <h2>${fdl(S.sd)}</h2>`;
-  m+=q.length?q.map(s=>`<div class="list" style="margin-bottom:10px"><div class="it"><b>${esc(s.dayName)}${s.deload?' (descarga)':''}</b><span class="r">${Object.keys(s.e||{}).length} ejercicio${Object.keys(s.e||{}).length===1?'':'s'}</span></div>${Object.entries(s.e||{}).map(([id,e])=>`<div class="it"><b>${esc(e.name)}</b><span class="r">${W(e.w,e.kind||raw.ex[id]?.kind)}</span><span>${e.ws?detalle(e,raw.ex[id]?.kind):reps(e.reps)+' repeticiones'}</span></div>`).join('')}<div class="row" style="padding:10px 16px">${raw.days[s.day]?`<button data-a="edit" data-v="${esc(s.id)}">Editar</button>`:''}<button data-a="delses" data-v="${esc(s.id)}">${S.del===s.id?'¿Seguro? Borrar':'Borrar'}</button></div></div>${resumen(s)}`).join(''):`<div class="card"><p class="dim">No hay ningún entreno guardado este día.</p></div>`;
+  m+=q.length?q.map(s=>`<div class="list" style="margin-bottom:10px"><div class="it"><b>${esc(s.dayName)}${s.deload?' (descarga)':''}${s.src==='reloj'?' (del reloj)':''}</b><span class="r">${Object.keys(s.e||{}).length} ejercicio${Object.keys(s.e||{}).length===1?'':'s'}</span></div>${Object.entries(s.e||{}).map(([id,e])=>`<div class="it"><b>${esc(e.name)}</b><span class="r">${W(e.w,e.kind||raw.ex[id]?.kind)}</span><span>${e.ws?detalle(e,raw.ex[id]?.kind):reps(e.reps)+' repeticiones'}</span></div>`).join('')}<div class="row" style="padding:10px 16px">${raw.days[s.day]?`<button data-a="edit" data-v="${esc(s.id)}">Editar</button>`:''}<button data-a="delses" data-v="${esc(s.id)}">${S.del===s.id?'¿Seguro? Borrar':'Borrar'}</button></div></div>${resumen(s)}`).join(''):`<div class="card"><p class="dim">No hay ningún entreno guardado este día.</p></div>`;
+  m+=relojDia(S.sd);
   if(!q.length||S.sd===t)m+=`<button class="go" data-a="regd">${S.sd===t?'Ir al entreno de hoy':'Apuntar un entreno este día'}</button>`;
   const R=A.slice().reverse().slice(0,S.all?999:8);
   if(R.length)m+=`<h2>Historial</h2><div class="list">${R.map(s=>`<button class="it" data-a="pick" data-v="${esc(s.date)}"><b>${esc(s.dayName)}</b><span class="r">${fd(s.date)}</span><span>${Object.keys(s.e||{}).length} ejercicio${Object.keys(s.e||{}).length===1?'':'s'}, ${sum(Object.values(s.e||{}).map(e=>e.reps.length))} series</span></button>`).join('')}</div>`+(A.length>8&&!S.all?'<p><button class="link" data-a="all">Ver todo el historial</button></p>':'');
@@ -538,6 +540,8 @@ async function op(modo,fn){const db=await bd();return new Promise((ok,no)=>{cons
 async function cargaFotos(){try{const k=await op('readonly',s=>s.getAllKeys()),v=await op('readonly',s=>s.getAll());for(const f of FOTOS||[])URL.revokeObjectURL(f.url);FOTOS=k.map((k,i)=>{const[date,vista]=k.split('_');return{k,date,vista,url:URL.createObjectURL(v[i])}})}catch{FOTOS=[]}render()}
 async function nuevaFoto(file){const vista=S.vista||'frente';try{const u=URL.createObjectURL(file),i=new Image();i.src=u;await i.decode();const e=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*e);c.height=Math.round(i.height*e);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);
     const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));await op('readwrite',s=>s.put(b,today()+'_'+vista));navigator.storage?.persist?.();S.fa=S.fb=null;await cargaFotos();toast('✓ Foto guardada')}catch{toast('No se ha podido guardar la foto.')}}
+const compTxt=()=>{const k=Object.keys(raw.state).filter(k=>k.startsWith('comp-')).sort().at(-1);if(!k)return'';const c=raw.state[k];
+  return`<div class="card"><h3>Báscula (Garmin, ${fd(k.slice(5))})</h3>${c.grasa?`<div class="row sp"><span>Grasa corporal</span><b>${kg(c.grasa)} %</b></div>`:''}${c.musculo?`<div class="row sp"><span>Masa muscular</span><b>${kg(c.musculo)} kg</b></div>`:''}</div>`};
 function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fromEntries(M)[today()]||{},v=S.vista||'frente',F=(FOTOS||[]).filter(f=>f.vista===v).sort((a,b)=>a.date<b.date?-1:1);
   const fa=F.find(f=>f.date===S.fa)||F[0],fb=F.find(f=>f.date===S.fb)||F.at(-1);
   const cambios=MEDIDAS.map(([k,n])=>{const l=M.filter(([d,x])=>x[k]);if(!l.length)return'';const a=l.at(-1),lim=addDays(a[0],-28),b=l.filter(([d])=>d<=lim).at(-1)||l[0],dif=Math.round((a[1][k]-b[1][k])*10)/10;
@@ -553,7 +557,7 @@ function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fro
   ${cambios?`<div class="card"><h3>Último mes</h3>${cambios}</div>`:''}`}
 
 const segm=()=>`<div class="opt" role="group" aria-label="Vista" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['log','Logros'],['sem','Semana'],['inf','Informe'],['body','Cuerpo'],['ex','Ejercicios']].map(([k,n])=>`<button data-a="ps" data-v="${k}" aria-pressed="${(S.ps||'log')===k}">${n}</button>`).join('')}</div>`;
-function progreso(){if(S.ps==='inf')return['<h1>Progreso</h1><p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return['<h1>Progreso</h1><p>Fotos y medidas.</p>',segm()+cuerpoView()];if((S.ps||'log')==='log')return['<h1>Progreso</h1><p>Lo que has conseguido.</p>',segm()+logros()];if(S.ps==='sem')return['<h1>Progreso</h1><p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
+function progreso(){if(S.ps==='inf')return['<h1>Progreso</h1><p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return['<h1>Progreso</h1><p>Fotos y medidas.</p>',segm()+compTxt()+cuerpoView()];if((S.ps||'log')==='log')return['<h1>Progreso</h1><p>Lo que has conseguido.</p>',segm()+logros()];if(S.ps==='sem')return['<h1>Progreso</h1><p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
   const ex=X.find(e=>e.id===S.sel);let m='';
   if(ex){const p=pt(hist(ex.id).filter(s=>!s.deload),ex.kind),a=p[0],b=p.at(-1);
     m=`<div class="card"><label for="sel" style="margin-top:0">Ejercicio</label><select id="sel">${H.map(e=>`<option value="${esc(e.id)}" ${e.id===S.sel?'selected':''}>${esc(e.name)} (${esc(raw.days[e.day]?.name)})</option>`).join('')}</select>
@@ -584,12 +588,39 @@ async function recuperar(){try{const sha=await shaRemota();if(!sha)return toast(
     const t=await x.text();clearTimeout(ghT);if(await importar(new File([t],'copia.json'))===false)return;GH.sha=sha;GH.sucio=0;GH.conflicto=false;GH.error='';ghSave();render();toast('✓ Copia recuperada')}
   catch(c){toast(typeof c==='number'?falloGh(c):'No se ha podido recuperar.')}}
 // sueño y pasos que deja el proceso diario; lo que hayas apuntado a mano manda
-async function garmin(){if(!GH)return;try{const x=await gh('/contents/garmin.json',{},'application/vnd.github.raw+json');if(!x.ok)return;let hay=false;
+async function garmin(){if(!GH)return;
+  try{const x=await gh('/contents/reloj.json',{},'application/vnd.github.raw+json');if(x.ok&&delReloj(await x.json()))soft()}catch{}
+  try{const x=await gh('/contents/garmin.json',{},'application/vnd.github.raw+json');if(!x.ok)return;let hay=false;
     for(const[d,v]of Object.entries(await x.json())){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const a=raw.state['salud-'+d]||{},n={...a};
       for(const k of['sueno','pasos'])if(!a[k]&&Number(v[k])>0)n[k]=Number(v[k]);if(n.sueno!==a.sueno||n.pasos!==a.pasos){put('state','salud-'+d,n);hay=true}
       const q={};for(const k of['vfc','vfcMin','bateria','pulso','nota'])if(Number(v[k])>0)q[k]=Number(v[k]);if(typeof v.vfcEstado==='string')q.vfcEstado=v.vfcEstado;
       if(Object.keys(q).length&&JSON.stringify(q)!==JSON.stringify(raw.state['reloj-'+d])){put('state','reloj-'+d,q);hay=true}}
     GH.garmin=today();ghSave();if(hay)soft()}catch{}}
+// ---------- lo hecho con el reloj: series, peso corporal y carga. Lo apuntado a mano manda
+const FECHA=/^\d{4}-\d\d-\d\d$/;
+function delReloj(J){let hay=false;const pon=(c,i,d)=>{if(JSON.stringify(raw[c][i])!==JSON.stringify(d)){put(c,i,d);hay=true}};
+  for(const[d,v]of Object.entries(J.carga||{}))if(FECHA.test(d))pon('state','carga-'+d,v);
+  for(const[d,v]of Object.entries(J.peso||{})){if(!FECHA.test(d))continue;const w=Number(v.kg);if(w>30&&w<300&&!raw.body[d]?.w)pon('body',d,{...raw.body[d],w});
+    if(v.grasa||v.musculo)pon('state','comp-'+d,{...(v.grasa?{grasa:Number(v.grasa)}:{}),...(v.musculo?{musculo:Number(v.musculo)}:{})})}
+  const F={};for(const a of Object.values(J.fuerza||{}))if(FECHA.test(a.fecha))(F[a.fecha]=F[a.fecha]||[]).push({nombre:String(a.nombre),sin:Number(a.sin_nombre)||0,ej:(a.ejercicios||[]).map(e=>({n:String(e.n),s:e.s.map(x=>({reps:Number(x.reps)||0,kg:Number(x.kg)||0,...(x.desc?{desc:Number(x.desc)}:{})}))}))});
+  for(const[d,act]of Object.entries(F)){pon('state','serie-'+d,{act});const A=SES().filter(s=>s.date===d);
+    if(A.some(s=>!s.src)){for(const s of A)if(s.src==='reloj'){put('ses',s.id,null);hay=true}continue}
+    // se importa una sola vez: si la borras, no vuelve
+    if(A.length||raw.state['imp-'+d])continue;const E=act.flatMap(a=>a.ej),
+      dia=DAYS().filter(x=>!x.off).map(x=>({x,n:EXS(x.id).filter(e=>E.some(y=>y.n===e.name)).length})).sort((a,b)=>b.n-a.n)[0];
+    if(!dia?.n)continue;const e={};
+    for(const ex of EXS(dia.x.id)){const L=E.filter(y=>y.n===ex.name).flatMap(y=>y.s).filter(y=>y.reps>0);if(!L.length)continue;const w=Math.max(...L.map(y=>y.kg)),ws=L.map(y=>y.kg);
+      e[ex.id]={name:ex.name,w,reps:L.map(y=>y.reps),...(ws.some(k=>k!==w)?{ws}:{}),rir:null,n:ex.sets,lo:ex.lo}}
+    put('ses',d+'_'+dia.x.id,{date:d,day:dia.x.id,dayName:dia.x.name,ts:Date.now(),fin:Date.now(),deload:false,src:'reloj',e});put('state','imp-'+d,{ok:1});hay=true}
+  return hay}
+const serieTxt=x=>`${x.kg?kg(x.kg)+' kg × ':''}${x.reps}`,
+ relojDia=d=>{const x=raw.state['serie-'+d];if(!x)return'';return x.act.map(a=>`<div class="list" style="margin-bottom:10px"><div class="it"><b>Del reloj: ${esc(a.nombre)}</b></div>${a.ej.map(e=>{const p=e.s.map(y=>y.desc).filter(Boolean);
+   return`<div class="it"><b>${esc(e.n)}</b><span>${e.s.map(serieTxt).join(', ')}${p.length?` · descanso ${mmss(Math.round(sum(p)/p.length))}`:''}</span></div>`}).join('')}${a.sin?`<div class="it"><span>${a.sin} series de ejercicios que no reconozco.</span></div>`:''}</div>`).join('')};
+const ESTADO={PEAKING:'En punto máximo',PRODUCTIVE:'Productivo',MAINTAINING:'Mantenimiento',RECOVERY:'Recuperación',UNPRODUCTIVE:'No productivo',DETRAINING:'Desentrenando',OVERREACHING:'Sobreesfuerzo',STRAINED:'Forzado'},NIVEL={LOW:'baja',OPTIMAL:'óptima',HIGH:'alta',VERY_HIGH:'muy alta'};
+const ultimo=(pre,n)=>[...Array(n)].map((_,i)=>raw.state[pre+addDays(today(),-i)]).find(Boolean);
+function cargaCard(){const c=ultimo('carga-',4);if(!c)return'';const est=ESTADO[String(c.estado||'').replace(/_\d+$/,'')];
+  const F=[est&&['Estado de entreno',est],c.nivel&&['Carga reciente',NIVEL[c.nivel]||'sin valorar'],c.aguda!=null&&c.cronica!=null&&['Carga de 7 días / habitual',`${Math.round(c.aguda)} / ${Math.round(c.cronica)}`],c.estres&&['Estrés medio',c.estres+'/100']].filter(Boolean);
+  return F.length?`<div class="card"><h3>Carga según Garmin</h3>${F.map(([n,v])=>`<div class="row sp"><span>${n}</span><b>${esc(String(v))}</b></div>`).join('')}<p class="dim" style="margin-bottom:0">Garmin calcula la carga sobre todo con el pulso, así que puede quedarse corta en pesas.</p></div>`:''}
 async function conectar(){const repo=$('gh-repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token=$('gh-token').value.trim();
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){ghErr='Escribe usuario/repositorio y la clave.';return render()}ghErr='';GH={repo,token};
   try{const x=await gh('');if(!x.ok)throw x.status;if(!(await x.json()).private)throw'Ese repositorio es público. Usa uno privado.'
@@ -612,7 +643,7 @@ async function enviarReloj(){if(!GH)return;const L=sesionesReloj();if(!L.length)
 async function estadoReloj(){if(!GH?.envio)return;try{const x=await gh('/contents/estado.json',{},'application/vnd.github.raw+json');if(!x.ok)return;const e=await x.json();if(JSON.stringify(e)!==JSON.stringify(RELOJ)){RELOJ=e;soft()}}catch{}}
 const relojEnvio=()=>{if(!GH)return'';const e=RELOJ&&RELOJ.envio===GH.envio?RELOJ:null;
   return`<div class="card"><h3>Enviar al reloj</h3><p class="dim">Sube tus sesiones activas a Garmin Connect, con los pesos que tocan, y las programa en su día.</p><p><button class="go" data-a="reloj">Enviar al reloj</button></p>
-  ${!GH.envio?'':!e?'<p>Enviado. Garmin tarda 1 o 2 minutos.</p><p><button class="link" data-a="relojver">Comprobar</button></p>':e.error?`<p class="bad">${e.error==='SystemExit'?'No se ha enviado: falta iniciar sesión en Garmin desde el ordenador (secreto GARMIN_TOKENS en GitHub).':'El envío ha fallado. La sesión de Garmin puede haber caducado.'}</p>`:`<p>✓ ${e.sesiones} sesiones en Garmin Connect${e.avisos?', pero alguna no se ha podido programar o mandar al reloj':''}. Abre Garmin Connect y sincroniza el reloj.</p>`}</div>`};
+  ${!GH.envio?'':!e?'<p>Enviado. Garmin tarda 1 o 2 minutos.</p><p><button class="link" data-a="relojver">Comprobar</button></p>':e.error?`<p class="bad">${e.error==='SystemExit'?'No se ha enviado: falta iniciar sesión en Garmin (proceso «Entrar en Garmin» en GitHub).':'El envío ha fallado. La sesión de Garmin puede haber caducado.'}</p>`:`<p>✓ ${e.sesiones} sesiones en Garmin Connect${e.avisos?', pero alguna no se ha podido programar o mandar al reloj':''}. Abre Garmin Connect y sincroniza el reloj.</p>`}</div>`};
 
 const copia=()=>{const c=LS.get('sp-copia');return`${relojEnvio()}${nube()}<h2>Copia de seguridad</h2><p>Tus datos están solo en este móvil. ${c?'Última copia: '+fd(c)+'.':'Aún no has guardado ninguna copia.'}</p><div class="row"><button data-a="exp">Guardar copia</button><label class="file">Cargar copia<input type="file" id="imp" accept=".json,application/json"></label></div>${S.aviso?`<p role="status"><b>${esc(S.aviso)}</b></p>`:''}`};
 async function exportar(){const name=`sobrecarga-${today()}.json`,f=new File([JSON.stringify(pend)],name,{type:'application/json'});
