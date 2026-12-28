@@ -28,6 +28,9 @@ function celebra(){const e=estadoDia(today());if(!e?.ok||e.visto||document.getEl
   v.querySelector('button').onclick=()=>v.remove();document.body.append(v)}
 // para el calendario y Progreso
 const cumplido=d=>estadoDia(d)?.ok??null;
+// lo comido un día, para el calendario
+function diaNutri(d){const L=logs(d);if(!L.length)return d===today()?'<h3>Comida</h3><div class="card"><p class="dim">Hoy no has apuntado nada todavía.</p></div>':'';const t=total(L),e=estadoDia(d);
+  return`<h3>Comida</h3><div class="card"><p><b>${r0(t.kcal)}${e?` de ${r0(e.gk)}`:''} kcal · ${r0(t.p)}${e?` de ${r0(e.gp)}`:''} g de proteína</b><br><span class="dim">Hidratos ${r0(t.c)} g · Grasa ${r0(t.f)} g${e?.ok?' · ✅ Meta cumplida':''}</span></p></div><div class="list" style="margin-bottom:10px">${L.map(x=>`<div class="it"><b>${esc(x.name)}</b><span class="r">${r0(x.kcal)} kcal</span><span>${amount(x.qty,x.unit)} · ${r0(x.p)} g de proteína</span></div>`).join('')}</div>`}
 function resumenNutri(){const l=shift(today(),-wd(today())),F=Array.from({length:7},(_,i)=>shift(l,i)),E=F.map(d=>d>today()?null:estadoDia(d)),H=E.filter(Boolean),tot=diasCumplidos().length;
   const media=k=>r0(H.reduce((a,e)=>a+e[k],0)/H.length);
   return`<div class="card"><h3>Nutrición esta semana</h3><div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px">${F.map((d,i)=>`<div><span class="dim">${'LMXJVSD'[i]}</span><br><span aria-label="${E[i]?E[i].ok?'cumplido':'sin cumplir':'sin datos'}" style="font-size:20px">${E[i]?E[i].ok?'✅':'◐':'·'}</span></div>`).join('')}</div>
@@ -468,7 +471,7 @@ const A={
 const $=id=>document.getElementById(id);
 return{A,importar,
   view(){return({add,prod,dish,quick,goal:goals,scan,rec:receta,texto:escribir,nuevo,swap:cambio,plan:calendarioComidas,shop:listaCompra})[S.f?.v]?.()??dia()},
-  cumplido,resumenNutri,
+  cumplido,resumenNutri,diaNutri,
   after(){if(S.tab==='com')celebra();if(S.tab==='com'&&S.f?.v==='scan')camera();else stop()},
   input(t){const F=S.f;
     if(t.dataset.cq!==undefined){F.q=t.value;$('cres').innerHTML=results()}
