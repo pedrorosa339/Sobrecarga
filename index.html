@@ -49,6 +49,7 @@ input,select{width:100%}button{cursor:pointer;font-weight:600;touch-action:manip
 .month span{color:var(--dim);font-size:13px;padding:4px 0}
 .month button{border:0;background:none;padding:0;min-height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:500}
 .month button i{display:flex;gap:3px;height:7px}.month button i b{width:7px;height:7px;border-radius:50%;background:var(--act)}
+.month button.meta::after,.leyenda-meta{content:'✓';color:#2e9e4f;font-weight:700;font-size:12px;line-height:1}.month button{position:relative}.month button.meta::after{position:absolute;top:3px;right:5px}.month [aria-pressed=true].meta::after{color:var(--on)}
 .month button.hoy{box-shadow:inset 0 0 0 2px var(--act)}.month [aria-pressed=true]{background:var(--act);color:var(--on)}.month [aria-pressed=true] i b{background:var(--on)}.month button:disabled{opacity:.3}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.nums div{background:var(--card);border-radius:12px;padding:10px 4px}.nums b{font:800 34px/1 'Barlow Condensed',-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica Neue",sans-serif;display:block}.nums span{font-size:13px;color:var(--dim)}
 .note{background:var(--soft);border-radius:12px;padding:14px 16px;margin:14px 0}.note p:first-child{margin-top:0}
@@ -488,7 +489,7 @@ function calendario(){const t=today();S.sd=S.sd||t;S.month=S.month||S.sd.slice(0
    title=first.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
   let g=['L','M','X','J','V','S','D'].map(d=>`<span aria-hidden="true">${d}</span>`).join('')+'<span></span>'.repeat(off);
   for(let i=1;i<=len;i++){const d=`${S.month}-${String(i).padStart(2,'0')}`,q=by[d]||[];
-    g+=`<button data-a="pick" data-v="${d}" class="${d===t?'hoy':''}" aria-pressed="${d===S.sd}" aria-label="${fdl(d)}${q.length?', con entreno':''}" ${d>t?'disabled':''}>${i}<i>${q.slice(0,3).map(()=>'<b></b>').join('')}</i></button>`}
+    g+=`<button data-a="pick" data-v="${d}" class="${d===t?'hoy':''}${d<=t&&C.cumplido(d)===true?' meta':''}" aria-pressed="${d===S.sd}" aria-label="${fdl(d)}${q.length?', con entreno':''}${d<=t&&C.cumplido(d)===true?', meta de comida cumplida':''}" ${d>t?'disabled':''}>${i}<i>${q.slice(0,3).map(()=>'<b></b>').join('')}</i></button>`}
   const q=by[S.sd]||[];
   let m=`<div class="card"><div class="row sp"><button data-a="mon" data-v="-1" aria-label="Mes anterior">‹</button><h3>${title[0].toUpperCase()+title.slice(1)}</h3><button data-a="mon" data-v="1" aria-label="Mes siguiente" ${S.month>=t.slice(0,7)?'disabled':''}>›</button></div><div class="month" style="margin-top:10px">${g}</div></div>
   <div class="nums"><div><b>${new Set(M.map(s=>s.date)).size}</b><span>días entrenados</span></div><div><b>${sets}</b><span>series en el mes</span></div><div><b>${A.length}</b><span>sesiones en total</span></div></div>
@@ -498,7 +499,7 @@ function calendario(){const t=today();S.sd=S.sd||t;S.month=S.month||S.sd.slice(0
   if(!q.length||S.sd===t)m+=`<button class="go" data-a="regd">${S.sd===t?'Ir al entreno de hoy':'Apuntar un entreno este día'}</button>`;
   const R=A.slice().reverse().slice(0,S.all?999:8);
   if(R.length)m+=`<h2>Historial</h2><div class="list">${R.map(s=>`<button class="it" data-a="pick" data-v="${esc(s.date)}"><b>${esc(s.dayName)}</b><span class="r">${fd(s.date)}</span><span>${Object.keys(s.e||{}).length} ejercicio${Object.keys(s.e||{}).length===1?'':'s'}, ${sum(Object.values(s.e||{}).map(e=>e.reps.length))} series</span></button>`).join('')}</div>`+(A.length>8&&!S.all?'<p><button class="link" data-a="all">Ver todo el historial</button></p>':'');
-  return['<h1>Calendario</h1><p>Cada punto es una sesión guardada.</p>',m]}
+  return['<h1>Calendario</h1><p>Cada punto es una sesión guardada. <span class="leyenda-meta">✓</span> es un día con la meta de comida cumplida.</p>',m]}
 
 const pt=(h,k)=>h.map(s=>({d:s.date,v:k==='corporal'?Math.max(...s.reps):Math.max(...s.reps.map(r=>s.w*(1+r/30)))}));
 // ---------- informe semanal
@@ -558,7 +559,7 @@ function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fro
   ${cambios?`<div class="card"><h3>Último mes</h3>${cambios}</div>`:''}`}
 
 const segm=()=>`<div class="opt" role="group" aria-label="Vista" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['log','Logros'],['sem','Semana'],['inf','Informe'],['body','Cuerpo'],['ex','Ejercicios']].map(([k,n])=>`<button data-a="ps" data-v="${k}" aria-pressed="${(S.ps||'log')===k}">${n}</button>`).join('')}</div>`;
-function progreso(){if(S.ps==='inf')return['<h1>Progreso</h1><p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return['<h1>Progreso</h1><p>Fotos y medidas.</p>',segm()+compTxt()+cuerpoView()];if((S.ps||'log')==='log')return['<h1>Progreso</h1><p>Lo que has conseguido.</p>',segm()+logros()];if(S.ps==='sem')return['<h1>Progreso</h1><p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
+function progreso(){if(S.ps==='inf')return['<h1>Progreso</h1><p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return['<h1>Progreso</h1><p>Fotos y medidas.</p>',segm()+compTxt()+cuerpoView()];if((S.ps||'log')==='log')return['<h1>Progreso</h1><p>Lo que has conseguido.</p>',segm()+logros()+C.resumenNutri()];if(S.ps==='sem')return['<h1>Progreso</h1><p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
   const ex=X.find(e=>e.id===S.sel);let m='';
   if(ex){const p=pt(hist(ex.id).filter(s=>!s.deload),ex.kind),a=p[0],b=p.at(-1);
     m=`<div class="card"><label for="sel" style="margin-top:0">Ejercicio</label><select id="sel">${H.map(e=>`<option value="${esc(e.id)}" ${e.id===S.sel?'selected':''}>${esc(e.name)} (${esc(raw.days[e.day]?.name)})</option>`).join('')}</select>
