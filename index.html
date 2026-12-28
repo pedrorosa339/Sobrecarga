@@ -355,6 +355,18 @@ function logros(){const t=today(),A=SES(),H=historias(),nf=n=>new Intl.NumberFor
   <h2>Metas</h2><div class="card">${metas.join('')}</div>
   <h2>Récords de peso</h2><div class="list">${rec.slice(0,S.todos?99:6).map(o=>`<div class="it"><b>${o.n>1&&days(o.best.date,t)<=14?'<span class="oro">NUEVO </span>':''}${esc(o.x.name)}</b><span class="r">${kg(o.best.w)} kg</span><span>${o.best.r} repeticiones, ${fd(o.best.date)}</span></div>`).join('')}</div>${rec.length>6&&!S.todos?'<p><button class="link" data-a="todos">Ver todos los récords</button></p>':''}
   <p class="dim">La fuerza estimada calcula tu máximo a una repetición a partir del peso y las repeticiones. Lo importado de Garmin puede no reflejar las repeticiones reales.</p>`}
+// ---------- consejos para recuperar: usa tu peso, tu sueño y lo apuntado en Comida
+function recuperacion(){const t=today(),bw=Object.entries(raw.body).filter(([d,x])=>x.w&&d<=t).sort().at(-1)?.[1].w,
+  su=media([...Array(7)].map((_,i)=>raw.state['salud-'+addDays(t,-i)]?.sueno).filter(Boolean)),
+  meta=raw.state.nutri?.p||(bw?Math.round(bw*1.6/5)*5:0),hoy_=Object.values(raw.log).filter(x=>x.date===t),prot=Math.round(sum(hoy_.map(x=>x.p||0))),
+  entreno=SES().some(s=>s.date===t),fila=(h,x)=>`<p style="margin:10px 0 0"><b>${h}</b><br>${x}</p>`;
+  return`<div class="card"><h3>Cómo recuperar</h3>
+  ${fila('Sueño',(su==null?'Apunta tus horas para ajustar este consejo. ':su<7?`Llevas ${kg(Math.round(su*10)/10)} h de media: es lo primero que mejorar. `:`Llevas ${kg(Math.round(su*10)/10)} h de media, sigue así. `)+'Busca 7 a 9 horas, con hora fija, habitación oscura y fresca y sin pantallas la última media hora. Sin café en las 8 o 9 horas antes de acostarte.')}
+  ${fila('Proteína',(meta?`Objetivo de unos ${meta} g al día, en 4 tomas de ${Math.round(meta/4/5)*5} g. `:'Unos 1,6 g por kilo al día, en 3 o 4 tomas. Apunta tu peso en Comida y te lo calculo. ')+(hoy_.length&&meta?`Hoy llevas ${prot} g${prot<meta?`, faltan ${meta-prot} g.`:', cubierto.'}`:''))}
+  ${fila(entreno?'Comida después de entrenar':'Comidas',(entreno?'Hoy has entrenado: en las próximas 2 horas, proteína con hidratos. ':'En cada comida, proteína, hidratos y verdura. ')+'Por ejemplo, huevos con pan y fruta, yogur griego con avena o pollo o pescado con arroz. Antes de dormir, un lácteo alto en proteína ayuda a llegar al total.')}
+  ${fila('Bebida',(bw?`Unos ${kg(Math.round(bw*.035*2)/2)} litros al día`:'Bebe a lo largo del día')+', más medio litro por cada hora de entreno. La orina de color amarillo claro indica que vas bien. El alcohol empeora el sueño y la recuperación: mejor evitarlo los días de entreno.')}
+  ${fila('Creatina','3 a 5 g al día, todos los días. Si tienes algún problema de riñón, consulta antes.')}
+  <p class="dim">Recomendaciones generales para adultos sanos, no sustituyen a un médico o dietista.</p></div>`}
 function semanaView(){const t=today(),ini=addDays(t,-wd(t)+7*(S.wk||0)),fin=addDays(ini,6),F=[...Array(7)].map((_,i)=>addDays(ini,i)),
   L=SES().filter(s=>s.date>=ini&&s.date<=fin);
   const sets=sum(L.map(s=>sum(Object.values(s.e||{}).map(e=>e.reps.length)))),plan=DAYS().filter(d=>!d.off&&dowDe(d)!=null).length,
@@ -363,7 +375,7 @@ function semanaView(){const t=today(),ini=addDays(t,-wd(t)+7*(S.wk||0)),fin=addD
   const dolor=ZONAS().map(z=>{const v=F.map(d=>raw.state['dolor-'+d]?.z?.[z]).filter(x=>x!=null);return[z,v.length?['0 a 3','4 o 5','Más de 5'][Math.max(...v)]:'sin apuntar']});
   return`<div class="card"><div class="row sp"><button data-a="wk" data-v="-1" aria-label="Semana anterior">‹</button><h3>${S.wk?`${fd(ini)} a ${fd(fin)}`:'Esta semana'}</h3><button data-a="wk" data-v="1" aria-label="Semana siguiente" ${S.wk?'':'disabled'}>›</button></div></div>
   <div class="nums"><div><b>${new Set(L.map(s=>s.date)).size}${plan?`/${plan}`:''}</b><span>días entrenados</span></div><div><b>${sets}</b><span>series</span></div><div><b>${R(we)}</b><span>peso medio (kg)</span></div></div>
-  ${S.wk?'':saludCard()+fatiga()}
+  ${S.wk?'':saludCard()+fatiga()+recuperacion()}
   ${zonas(ini,fin)}
   <div class="nums"><div><b>${R(ci)}</b><span>cintura (cm)</span></div><div><b>${R(su)}</b><span>horas de sueño</span></div><div><b>${pa==null?'—':new Intl.NumberFormat('es-ES').format(Math.round(pa))}</b><span>pasos al día</span></div></div>
   ${dolor.length?`<div class="card"><h3>Dolor máximo</h3>${dolor.map(([z,v])=>`<div class="row sp"><span>${esc(z)}</span><b>${v}</b></div>`).join('')}</div>`:''}`}
