@@ -812,15 +812,21 @@ const nube=()=>!GH?`<div class="card"><h3>Copia automática en GitHub</h3><label
 
 // ---------- sesiones al reloj: se dejan en el repositorio privado y un proceso las sube a Garmin
 let RELOJ=null; // estado.json: resultado del último envío
-const sesionesReloj=()=>DAYS().filter(d=>!d.off).map(d=>({nombre:d.name.replace(/ \(.*\)$/,''),dow:dowDe(d),ejercicios:EXS(d.id).map(e=>{const p=rx(e),seg=sinTildes(e.name).match(/cada repeticion, (\d+) segundos/),n=p.t[0]||e.lo;
-  return{n:e.name,s:p.t.length,...(seg?{seg:n*Number(seg[1])}:{r:n}),kg:p.w>0?p.w:null,d:restSecs(e)}})})).filter(x=>x.ejercicios.length);
-async function enviarReloj(){if(!GH)return;const L=sesionesReloj();if(!L.length)return toast('No hay sesiones que enviar.');
+// cada sesión sale con los pesos de su próxima fecha: la que ya has hecho hoy pasa a la semana que viene
+const sesionesReloj=()=>{const antes=[S.date,S.day],t=today();try{return DAYS().filter(d=>!d.off).map(d=>{const dow=dowDe(d);let f=dow==null?t:addDays(t,(dow-wd(t)+7)%7);if(raw.ses[f+'_'+d.id]?.fin)f=addDays(f,dow==null?1:7);S.date=f;S.day=d.id;
+  return{nombre:d.name.replace(/ \(.*\)$/,''),dow,...(dow==null?{}:{fecha:f}),ejercicios:EXS(d.id).map(e=>{const p=rx(e),seg=sinTildes(e.name).match(/cada repeticion, (\d+) segundos/),n=p.t[0]||e.lo;
+    return{n:e.name,s:p.t.length,...(seg?{seg:n*Number(seg[1])}:{r:n}),kg:p.w>0?p.w:null,d:restSecs(e)}})}}).filter(x=>x.ejercicios.length)}finally{[S.date,S.day]=antes}};
+let enviando=false;
+async function enviarReloj(auto){if(!GH||enviando)return;const L=sesionesReloj(),firma=JSON.stringify(L);if(!L.length)return auto?0:toast('No hay sesiones que enviar.');
+  if(auto&&firma===GH.enviado)return;enviando=true;
   try{const x=await gh('/contents/entrenos.json');if(!x.ok&&x.status!==404)throw x.status;const sha=x.ok?(await x.json()).sha:null,ts=Date.now();
     const y=await gh('/contents/entrenos.json',{method:'PUT',body:JSON.stringify({message:'entrenos '+today(),content:b64(JSON.stringify({ts,sesiones:L})),...(sha?{sha}:{})})});if(!y.ok)throw y.status;
-    GH.envio=ts;ghSave();toast(`✓ ${L.length} sesiones enviadas`)}catch(c){toast(typeof c==='number'?falloGh(c):'Sin conexión.')}render()}
+    GH.envio=ts;GH.enviado=firma;ghSave();toast(auto?'✓ Pesos nuevos enviados a Garmin':`✓ ${L.length} sesiones enviadas`)}catch(c){if(!auto)toast(typeof c==='number'?falloGh(c):'Sin conexión.')}finally{enviando=false}soft()}
+// solo si ya has usado «Enviar al reloj» y no estás a mitad de un entreno
+const autoEnviar=()=>{if(GH?.envio&&!S.act)enviarReloj(true)};
 async function estadoReloj(){if(!GH?.envio)return;try{const x=await gh('/contents/estado.json',{},'application/vnd.github.raw+json');if(!x.ok)return;const e=await x.json();if(JSON.stringify(e)!==JSON.stringify(RELOJ)){RELOJ=e;soft()}}catch{}}
 const relojEnvio=()=>{if(!GH)return'';const e=RELOJ&&RELOJ.envio===GH.envio?RELOJ:null;
-  return`<div class="card"><h3>Enviar al reloj</h3><p class="dim">Sube tus sesiones activas a Garmin Connect, con los pesos que tocan, y las programa en su día.</p><p><button class="go" data-a="reloj">Enviar al reloj</button></p>
+  return`<div class="card"><h3>Enviar al reloj</h3><p class="dim">Tus sesiones van a Garmin Connect con los pesos de la próxima vez. Después del primer envío se actualizan solas al terminar cada entreno.</p><p><button class="go" data-a="reloj">Enviar al reloj</button></p>
   ${!GH.envio?'':!e?'<p>Enviado. Garmin tarda 1 o 2 minutos.</p><p><button class="link" data-a="relojver">Comprobar</button></p>':e.error?`<p class="bad">${e.error==='SystemExit'?'No se ha enviado: falta iniciar sesión en Garmin (proceso «Entrar en Garmin» en GitHub).':'El envío ha fallado. La sesión de Garmin puede haber caducado.'}</p>`:`<p>✓ ${e.sesiones} sesiones en Garmin Connect${e.avisos?', pero alguna no se ha podido programar o mandar al reloj':''}. Abre Garmin Connect y sincroniza el reloj.</p>`}</div>`};
 
 const copia=()=>{const c=LS.get('sp-copia');return`<p><button class="link" data-a="xver">Ver la bienvenida</button></p>${relojEnvio()}${nube()}<h2>Copia de seguridad</h2><p>Tus datos están solo en este móvil. ${c?'Última copia: '+fd(c)+'.':'Aún no has guardado ninguna copia.'}</p><div class="row"><button data-a="exp">Guardar copia</button><label class="file">Cargar copia<input type="file" id="imp" accept=".json,application/json"></label></div>${S.aviso?`<p role="status"><b>${esc(S.aviso)}</b></p>`:''}`};
@@ -915,7 +921,7 @@ function tick(){if(REST&&Date.now()-REST.end>60000)stopRest();const box=$('rest'
 function startRest(e){const n=restSecs(e);REST={end:Date.now()+n*1000,total:n,id:e.id,name:e.name};LS.set('sp-rest',REST);
   try{ac=ac||new AudioContext();ac.resume()}catch{}wake(true);tick()}
 function stopRest(){REST=null;LS.set('sp-rest',null);wake(false)}
-setInterval(tick,250);setTimeout(()=>{subir();garmin();estadoReloj()},1500);document.addEventListener('visibilitychange',()=>{if(document.hidden)subir();else{garmin();estadoReloj()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&REST&&!REST.done)wake(true);tick()});
+setInterval(tick,250);setTimeout(()=>{subir();garmin().then(autoEnviar);estadoReloj()},1500);document.addEventListener('visibilitychange',()=>{if(document.hidden)subir();else{garmin().then(autoEnviar);estadoReloj()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&REST&&!REST.done)wake(true);tick()});
 // ---------- volver atrás (botón y deslizamiento desde el borde izquierdo)
 const stack=[],snap=()=>({tab:S.tab,act:S.act,date:S.date,day:S.day,sd:S.sd,month:S.month,form:S.form,f:S.f,cd:S.cd,y:scrollY}),
  key=v=>[v.tab,v.act,v.date,v.form?v.form.id||'nuevo':'',v.f?.v||''].join('|');
@@ -976,7 +982,7 @@ const A={
  addset(){const d=draft(exNow());d.u=1;d.ws.push(d.ws.at(-1));d.reps.push(d.reps.at(-1));d.done.push(false)},
  ok(i){const d=draft(exNow());d.u=1;d.done[i]=!d.done[i]&&d.reps[i]>0;if(d.done[i]){startRest(exNow());X.record(exNow(),+i)}},pain(v){const[i,n]=v.split('-').map(Number),z=ZONAS()[i],k='dolor-'+today(),o=raw.state[k]?.z||{};put('state',k,{z:{...o,[z]:n}});redraft()},rir(v){const d=draft(exNow());d.u=1;d.rir=d.rir===+v?null:+v},
  save(){const ex=exNow(),o=ex.sub||ex.id;if(!guardar(ex))return;const L=EXS(S.day),sig=porHacer(L,o);scrollTo(0,0);if(sig){S.act=sig.id;toast(`✓ ${ex.name} guardado`)}else A.fin()},
- fin(){for(const e of pendientes(EXS(S.day)))guardar(e);const x=cur();if(!x)return toast('Marca al menos una serie.');put('ses',sid(),{...x,fin:Date.now()});stopRest();S.act=null;scrollTo(0,0);subir();toast('✓ Sesión guardada')},
+ fin(){for(const e of pendientes(EXS(S.day)))guardar(e);const x=cur();if(!x)return toast('Marca al menos una serie.');put('ses',sid(),{...x,fin:Date.now()});stopRest();S.act=null;scrollTo(0,0);subir();toast('✓ Sesión guardada');autoEnviar()},
  lista(){S.act=null;scrollTo(0,0)},
  start(){const x=raw.state['salud-'+today()]?.sueno,d=raw.state['dolor-'+today()]?.z||{};if(date()===today()&&!cur()&&(!x||ZONAS().some(z=>d[z]==null))){S.check=true;scrollTo(0,0)}else A.empezar()},
  check(){S.check=true;scrollTo(0,0)},nocheck(){S.check=false},
