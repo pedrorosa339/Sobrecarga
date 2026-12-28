@@ -59,6 +59,7 @@ summary{font-weight:600;cursor:pointer}.spark{width:100%;height:36px;margin-top:
 .month button.hoy{box-shadow:inset 0 0 0 2px var(--act)}.month [aria-pressed=true]{background:var(--act);color:var(--on)}.month [aria-pressed=true] i b{background:var(--on)}.month button:disabled{opacity:.3}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:12px 0;padding:16px 0}.nums div{padding:0 6px}.nums div+div{border-left:1px solid var(--line)}.nums b{font:800 38px/1 var(--num);display:block;margin-bottom:2px}.nums span{display:block;font-size:13px;line-height:1.25;color:var(--dim)}
 .note{background:var(--soft);border-radius:18px;padding:14px 18px;margin:14px 0}.note p:first-child{margin-top:0}
+.esc{margin-bottom:14px}.escb{display:flex;gap:2px;height:10px;margin:8px 0 4px;position:relative}.escb i{border-radius:3px}.escb .z1{background:var(--ok)}.escb .z2{background:#2f6fd6}.escb .z3{background:#f2b705}.escb .z4{background:var(--bad)}.escb u{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}.esc p{margin:0;font-size:13px}
 .dim{color:var(--dim)}.bad{color:var(--bad)!important;font-weight:600}
 label{display:block;font-weight:500;margin:10px 0 4px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
 .file{display:inline-grid;place-items:center;min-height:44px;border-radius:12px;background:var(--soft);padding:8px 14px;margin:0;font-weight:600;cursor:pointer;position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}.file:focus-within{outline:3px solid var(--act)}
@@ -699,8 +700,25 @@ async function op(modo,fn){const db=await bd();return new Promise((ok,no)=>{cons
 async function cargaFotos(){try{const k=await op('readonly',s=>s.getAllKeys()),v=await op('readonly',s=>s.getAll());for(const f of FOTOS||[])URL.revokeObjectURL(f.url);FOTOS=k.map((k,i)=>{const[date,vista]=k.split('_');return{k,date,vista,url:URL.createObjectURL(v[i])}})}catch{FOTOS=[]}render()}
 async function nuevaFoto(file){const vista=S.vista||'frente';try{const u=URL.createObjectURL(file),i=new Image();i.src=u;await i.decode();const e=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*e);c.height=Math.round(i.height*e);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);
     const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));await op('readwrite',s=>s.put(b,today()+'_'+vista));navigator.storage?.persist?.();S.fa=S.fb=null;await cargaFotos();toast('✓ Foto guardada')}catch{toast('No se ha podido guardar la foto.')}}
-const compTxt=()=>{const k=Object.keys(raw.state).filter(k=>k.startsWith('comp-')).sort().at(-1);if(!k)return'';const c=raw.state[k];
-  return`<div class="card"><h3>Báscula (Garmin, ${fd(k.slice(5))})</h3>${c.grasa?`<div class="row sp"><span>Grasa corporal</span><b>${kg(c.grasa)} %</b></div>`:''}${c.musculo?`<div class="row sp"><span>Masa muscular</span><b>${kg(c.musculo)} kg</b></div>`:''}</div>`};
+// escalas de Cuerpo. Grasa: ACE (hombres). Cintura/altura: NICE 2022. Masa magra: índice FFMI, orientativo
+const escala=(titulo,v,txt,min,max,T)=>{const z=T.find(x=>v<x[0])||T.at(-1),pos=Math.max(0,Math.min(100,(v-min)/(max-min)*100));let a=min;
+  return`<div class="esc"><div class="row sp"><span>${titulo}</span><span><b>${txt}</b> ${z[1]}</span></div><div class="escb" aria-hidden="true">${T.map(([h,,c])=>{const w=Math.min(h,max)-a;a+=w;return`<i class="${c}" style="flex:${w}"></i>`}).join('')}<u style="left:${pos}%"></u></div><p class="dim">${T.map((x,i)=>`${x[1]} ${i===T.length-1?'desde '+kg(T[i-1][0]):'hasta '+kg(x[0])}`).join(' · ')}</p></div>`};
+function escalas(){const comp=Object.keys(raw.state).filter(k=>k.startsWith('comp-')).sort().at(-1),c=comp?raw.state[comp]:{},M=medidasDe(),ult=k=>M.filter(([,x])=>x[k]).at(-1)?.[1][k],
+  alt=raw.state.perfil?.alt,peso=ult('w'),cin=ult('waist'),gr=c.grasa,icc=alt&&cin?Math.round(cin/alt*100)/100:null,ffmi=alt&&peso&&gr?Math.round(peso*(1-gr/100)/(alt/100)**2*10)/10:null;
+  let m='';
+  if(gr)m+=escala('Grasa corporal',gr,kg(gr)+' %',6,32,[[14,'Atleta','z2'],[18,'En forma','z1'],[25,'Media','z3'],[99,'Alta','z4']]);
+  if(icc)m+=escala('Cintura / altura',icc,kg(icc),.4,.65,[[.5,'Saludable','z1'],[.6,'Riesgo elevado','z3'],[9,'Riesgo alto','z4']]);
+  if(ffmi)m+=escala('Masa magra (FFMI)',ffmi,kg(ffmi),16,26,[[19,'Baja','z3'],[21,'Media','z2'],[23,'Buena','z1'],[99,'Muy buena','z1']]);
+  const R=[],fase=raw.state.nutri?.fase;
+  if(gr>=25||icc>=.5)R.push('Prioriza bajar grasa sin perder músculo: come unas 300 kcal por debajo de lo que te mantiene y no bajes las cargas.');
+  else if(gr>=18)R.push('Recomposición: come cerca de lo que te mantiene, entrena fuerte y busca que la cintura baje poco a poco.');
+  else if(gr)R.push('Tienes margen para ganar músculo: sube despacio, entre 0,25 y 0,5 % de tu peso por semana.');
+  if(fase==='Volumen'&&(gr>=18||icc>=.5))R.push('Tienes puesta la fase Volumen en Comida. Con estas cifras encaja mejor Recomposición.');
+  if(peso)R.push(`Proteína: entre ${Math.round(peso*1.6)} y ${Math.round(peso*2.2)} g al día.`);
+  if(!cin||days(M.filter(([,x])=>x.waist).at(-1)[0],today())>28)R.push('Mide la cintura cada 2 a 4 semanas: es la señal más fiable de si pierdes grasa.');
+  const falta=!alt?`<label for="alt">Tu altura (cm), para calcular las otras escalas</label><input id="alt" inputmode="numeric" autocomplete="off"><p><button data-a="altura">Guardar altura</button></p>`:!cin?'<p class="dim">Apunta tu cintura abajo y aparecerá su escala.</p>':'';
+  return`<div class="card"><h3>Tu escala</h3>${m}${falta}${c.musculo?`<div class="row sp"><span>Músculo según la báscula</span><b>${kg(c.musculo)} kg</b></div>`:''}${comp?`<p class="dim">Grasa y músculo: báscula Garmin, ${fd(comp.slice(5))}. Una báscula puede fallar varios puntos; fíjate en la tendencia.</p>`:''}</div>
+  ${R.length?`<div class="card"><h3>Qué te recomiendo</h3>${R.map(x=>`<p>${x}</p>`).join('')}<p class="dim" style="margin-bottom:0">Orientativo, con rangos para hombres. No sustituye a un médico.</p></div>`:''}`}
 function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fromEntries(M)[today()]||{},v=S.vista||'frente',F=(FOTOS||[]).filter(f=>f.vista===v).sort((a,b)=>a.date<b.date?-1:1);
   const fa=F.find(f=>f.date===S.fa)||F[0],fb=F.find(f=>f.date===S.fb)||F.at(-1);
   const cambios=MEDIDAS.map(([k,n])=>{const l=M.filter(([d,x])=>x[k]);if(!l.length)return'';const a=l.at(-1),lim=addDays(a[0],-28),b=l.filter(([d])=>d<=lim).at(-1)||l[0],dif=Math.round((a[1][k]-b[1][k])*10)/10;
@@ -717,7 +735,7 @@ function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fro
 
 const segm=()=>`<div class="tabs" role="group" aria-label="Vista">${[['log','Logros'],['retos','Retos'],['sem','Semana'],['inf','Informe'],['body','Cuerpo'],['ex','Ejercicios']].map(([k,n])=>`<button data-a="ps" data-v="${k}" aria-pressed="${(S.ps||'log')===k}">${n}</button>`).join('')}</div>`;
 const irCal=`<div class="top"><h1>Progreso</h1><button class="icono" data-a="tab" data-v="cal" aria-label="Calendario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v3"/> <path d="M16 2v3"/> <rect x="3" y="3" width="18" height="18" rx="2"/> <path d="M3 9h18"/></svg></button></div>`;
-function progreso(){if(S.ps==='retos')return[irCal+'<p>Lo que te has propuesto.</p>',segm()+M.vista()];if(S.ps==='inf')return[irCal+'<p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return[irCal+'<p>Fotos y medidas.</p>',segm()+compTxt()+cuerpoView()];if((S.ps||'log')==='log')return[irCal+'<p>Lo que has conseguido.</p>',segm()+logros()+C.resumenNutri()];if(S.ps==='sem')return[irCal+'<p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
+function progreso(){if(S.ps==='retos')return[irCal+'<p>Lo que te has propuesto.</p>',segm()+M.vista()];if(S.ps==='inf')return[irCal+'<p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return[irCal+'<p>Fotos y medidas.</p>',segm()+escalas()+cuerpoView()];if((S.ps||'log')==='log')return[irCal+'<p>Lo que has conseguido.</p>',segm()+logros()+C.resumenNutri()];if(S.ps==='sem')return[irCal+'<p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
   const ex=X.find(e=>e.id===S.sel);let m='';
   if(ex){const p=pt(hist(ex.id).filter(s=>!s.deload),ex.kind),a=p[0],b=p.at(-1);
     m=`<div class="card"><label for="sel" style="margin-top:0">Ejercicio</label><select id="sel">${H.map(e=>`<option value="${esc(e.id)}" ${e.id===S.sel?'selected':''}>${esc(e.name)} (${esc(raw.days[e.day]?.name)})</option>`).join('')}</select>
@@ -944,6 +962,7 @@ const A={
  regd(){S.date=S.sd===today()?null:S.sd;S.day=S.act=null;S.tab='hoy';scrollTo(0,0)},
  delex(){if(S.del!==S.act)return S.del=S.act;S.del=null;const s=cur(),e={...s.e},k=exNow().id;delete e[k];delete S.draft[sid()+'|'+k];put('ses',sid(),Object.keys(e).length?{...s,e}:null);toast('Registro borrado')},
  res(){S.res=sid()},todos(){S.todos=true},mus(v){S.mus=S.mus===v?null:v;if(v&&!FRENTE[v])S.cara='e';else if(v&&!ESPALDA[v])S.cara='d'},cara(v){S.cara=v},day(v){S.day=v;S.act=null},wk(v){S.wk=Math.min(0,(S.wk||0)+ +v)},ps(v){S.ps=v;S.del=null},wi(v){S.wi=Math.min(0,(S.wi||0)+ +v)},vista(v){S.vista=v;S.fa=S.fb=S.del=null},informe(){S.tab='prog';S.ps='inf';S.wi=0;scrollTo(0,0)},
+ altura(){const v=num($('alt').value);if(!(v>=120&&v<=230))return toast('Revisa la altura.');put('state','perfil',{...raw.state.perfil,alt:v})},
  medir(){const d=today(),o={};for(const[k,n,lo,hi]of MEDIDAS){const t=$('m-'+k).value.trim();if(!t)continue;const v=Number(t.replace(',','.'));if(!(v>=lo&&v<=hi))return toast('Revisa: '+n);o[k]=v}
   const{w,waist,...resto}=o;put('body',d,w||waist?{...raw.body[d],...(w?{w}:{}),...(waist?{waist}:{})}:raw.body[d]||null);put('state','medidas-'+d,Object.keys(resto).length?resto:null);toast('✓ Medidas guardadas')},
  async delfoto(){if(S.del!=='foto'){S.del='foto';return}S.del=null;await op('readwrite',s=>s.delete(today()+'_'+(S.vista||'frente')));cargaFotos()},alts(v){S.alts=v},
