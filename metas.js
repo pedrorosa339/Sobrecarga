@@ -6,9 +6,8 @@ function hoja(html){cerrar();const d=document.createElement('div');d.id='hoja';d
   d.innerHTML=`<button class="x" data-a="qcierra" aria-label="Cerrar">✕</button>${html}`;document.body.append(d);d.querySelector('button')?.focus({preventScroll:true})}
 
 // ---------- añadir cualquier cosa
-const ATAJOS=[['comida','🍽️','Apuntar comida'],['texto','✍️','Escribir lo que he comido'],['entreno','🏋️','Empezar entreno'],['otro','📅','Entreno de otro día'],
-  ['rutina','📋','Ejercicio o rutina'],['medidas','📏','Peso y medidas'],['meta','🎯','Nueva meta'],['reto','🔥','Nuevo reto']];
-const menu=()=>hoja(`<h2 class="grande">¿Qué añades?</h2><div class="atajos">${ATAJOS.map(([k,i,t])=>`<button data-a="qir" data-v="${k}"><span aria-hidden="true">${i}</span>${t}</button>`).join('')}</div>`);
+const ATAJOS=[['comida','<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/> <path d="M7 2v20"/> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/>','Apuntar comida'],['texto','<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/> <path d="m15 5 4 4"/>','Escribir lo que he comido'],['entreno','<path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/> <path d="m2.5 21.5 1.4-1.4"/> <path d="m20.1 3.9 1.4-1.4"/> <path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/> <path d="m9.6 14.4 4.8-4.8"/>','Empezar entreno'],['otro','<path d="M16 18h6"/> <path d="M16 2v3"/> <path d="M19 15v6"/> <path d="M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3"/> <path d="M3 9h18"/> <path d="M8 2v3"/>','Entreno de otro día'],['rutina','<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/> <path d="M12 11h4"/> <path d="M12 16h4"/> <path d="M8 11h.01"/> <path d="M8 16h.01"/>','Ejercicio o rutina'],['medidas','<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/> <path d="m14.5 12.5 2-2"/> <path d="m11.5 9.5 2-2"/> <path d="m8.5 6.5 2-2"/> <path d="m17.5 15.5 2-2"/>','Peso y medidas'],['meta','<circle cx="12" cy="12" r="10"/> <circle cx="12" cy="12" r="6"/> <circle cx="12" cy="12" r="2"/>','Nueva meta'],['reto','<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>','Nuevo reto']];
+const menu=()=>hoja(`<h2 class="grande">¿Qué añades?</h2><div class="atajos">${ATAJOS.map(([k,i,t])=>`<button data-a="qir" data-v="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${t}</button>`).join('')}</div>`);
 function ir(v){if(v==='meta')return nuevaMeta();if(v==='reto')return nuevoReto();cerrar();S.check=false;S.act=S.form=S.f=null;scrollTo(0,0);
   if(v==='comida'||v==='texto'){S.tab='com';app[v==='texto'?'cgotexto':'cgoadd']()}
   else if(v==='entreno'){S.tab='hoy';S.date=S.day=null;app.start()}
@@ -45,7 +44,7 @@ function guardaMeta(){const $=i=>document.getElementById(i),m={tipo:$('m-tipo').
   if(!(m.obj>0&&m.obj<1000))return $('m-err').textContent='Escribe a cuánto quieres llegar.';
   const ini=actualDe(m)||num($('m-ini').value.replace(',','.'));if(!(ini>0))return $('m-err').textContent='Escribe en cuánto estás ahora.';
   if(!actualDe(m)){const d=today();put('body',d,{...raw.body[d],[m.tipo==='peso'?'w':'waist']:ini})}
-  put('state','objetivo-'+uid(),{...m,ini,desde:today()});cerrar();S.tab='prog';S.ps='retos';toast('🎯 Meta guardada')}
+  put('state','objetivo-'+uid(),{...m,ini,desde:today()});cerrar();S.tab='prog';S.ps='retos';toast('Meta guardada')}
 
 // ---------- lo que se pinta
 const barra=p=>`<div class="bar"><i style="width:${Math.round(p*100)}%"></i></div>`;
@@ -64,11 +63,8 @@ function tarjeta(){const W=semana(),R=retos().filter(r=>r.quedan>0),M=metas().fi
 function vista(){const R=retos(),M=metas(),quita=id=>`<button class="link quita" data-a="qquita" data-v="${id}">${S.del===id?'¿Seguro?':'Quitar'}</button>`;
   return`<h2>Retos</h2>${R.length?'':'<p class="dim">Elige uno y se cuenta solo con lo que apuntas.</p>'}${R.map(r=>`<div class="card">${filaReto(r)}<div class="row sp"><span class="dim">${r.R.s}. ${r.quedan>0?`Quedan ${r.quedan} ${r.quedan===1?'día':'días'}`:'Empezó el '+fd(r.desde)}.</span>${quita(r.id)}</div></div>`).join('')}<button class="go" data-a="qir" data-v="reto">Nuevo reto</button>
   <h2>Metas</h2>${M.length?'':'<p class="dim">Un peso en un ejercicio, tu peso corporal o tu cintura.</p>'}${M.map(x=>`<div class="card">${filaMeta(x)}<div class="row sp"><span class="dim">Desde ${kg(x.m.ini)} ${x.u}, el ${fd(x.m.desde)}</span>${quita(x.id)}</div></div>`).join('')}<button class="go" data-a="qir" data-v="meta">Nueva meta</button>`}
-function boton(){const si=DAYS().length&&!document.body.classList.contains('wk')&&!S.f&&S.tab!=='guia';let b=document.getElementById('mas');
-  if(!si)return b?.remove();if(!b){b=document.createElement('button');b.id='mas';b.dataset.a='qmenu';b.setAttribute('aria-label','Añadir');b.textContent='+';document.body.append(b)}}
-
 const A={qmenu:menu,qcierra:cerrar,qir:ir,qmeta:guardaMeta,
-  qreto(v){put('state','reto-'+uid(),{tipo:v,desde:today()});cerrar();S.tab='prog';S.ps='retos';scrollTo(0,0);toast('🔥 Reto en marcha')},
+  qreto(v){put('state','reto-'+uid(),{tipo:v,desde:today()});cerrar();S.tab='prog';S.ps='retos';scrollTo(0,0);toast('Reto en marcha')},
   qver(){S.tab='prog';S.ps='retos';scrollTo(0,0)},
   qquita(v){if(S.del!==v)return S.del=v;S.del=null;put('state',v,null)}};
-return{A,tarjeta,vista,boton}};
+return{A,tarjeta,vista}};
