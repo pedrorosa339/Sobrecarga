@@ -118,6 +118,12 @@ details.mas{margin:18px 0}details.mas>summary{color:var(--dim);text-align:center
 .escena{background:#15161d;border-radius:28px;padding:12px}.muneco{width:100%;max-height:44vh;display:block}.texto{text-align:left}.texto p{color:var(--ink)}
 .vivo{margin:10px 0;text-align:center;--piel:light-dark(#b9c6e4,#27407a);--base:light-dark(#d3dcf0,#1a2a52);--raya:light-dark(#fff,#0a1228)}.vivo .cuerpos svg{width:30%;max-width:104px}.vivo path{transition:fill .8s}.vivo p{margin:4px 0;color:var(--dim)}.vivo p b{color:var(--ink);font:800 22px var(--num)}.mapa2 .vivo{margin:0}.mapa2 .vivo .cuerpos svg{width:36%;max-width:140px}
 .ver{display:block;margin:12px auto 0;border-radius:99px}.mesbtn{display:flex;flex-direction:column;width:100%;text-align:left;margin:12px 0;padding:16px 20px;border-radius:20px;color:#0a0a0f;background:#d8ff1f}.mesbtn b{font:800 26px var(--num)}.mesbtn span{font-weight:400;opacity:.85}
+#mas{position:fixed;right:max(16px,calc(50% - 230px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:9;width:58px;height:58px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--go);color:#0a0a0f;font:600 34px/1 var(--num);box-shadow:0 8px 24px #0007}
+body:has(#rest:not([hidden])) #mas{display:none}body:has(#mas) main{padding-bottom:170px}
+#hoja{justify-content:center}.atajos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.atajos button{min-height:104px;border-radius:20px;background:#22242e;color:#f3f5fa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;line-height:1.2;padding:10px}.atajos span{font-size:30px}
+#hoja .opciones button{background:#22242e;color:#f3f5fa;display:flex;flex-direction:column;justify-content:center;padding:10px 16px}#hoja small{font-size:14px;color:#95a5c6;font-weight:400}#hoja .texto{color:#f3f5fa}#hoja select,#hoja input{background:#22242e;color:#f3f5fa}#hoja #m-err{color:#ff8a80;min-height:1.4em}
+.animo .row{align-items:center;flex-wrap:nowrap;gap:14px}.animo p{margin:2px 0 0;color:var(--dim)}.aro{width:76px;height:76px;flex:none}.aro circle{fill:none;stroke:var(--soft);stroke-width:9}.aro .v{stroke:var(--act);stroke-linecap:round}.aro text{fill:var(--ink);font:800 20px var(--num)}
+.obj{margin:12px 0}.obj .row{flex-wrap:nowrap}.obj .bar{margin-top:6px}.animo .link{display:block;margin:6px auto 0}.quita{flex:none}
 @media (prefers-reduced-motion:reduce){.capa *{animation:none!important}.confeti{display:none}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style></head><body>
@@ -175,7 +181,7 @@ const light=(ex,p)=>p.w==null?p:{...p,kind:'deload',w:lighter(ex,p.w),t:Array(Ma
 /*END*/
 </script>
 <script src="comida.js"></script>
-<script src="extras.js"></script>
+<script src="extras.js"></script><script src="metas.js"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),
  kg=v=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(v),
@@ -583,6 +589,7 @@ function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=EXS(S.
     if(k&&p.w!=null)m+=`<div class="clave"><span>${esc(k.name)}</span><b>${kg(p.w)}<small> kg × ${p.t[0]}</small></b>${d>0?`<em>+${kg(d)}</em>`:''}</div>`;
     if(L.length)m+=`<button class="go" data-a="start">${C_||pendientes(L).length?'Continuar':'Empezar'}</button>`;
     if(C_||pendientes(L).length)m+=`<p style="text-align:center"><button class="link" data-a="fin">Terminar y guardar sesión</button></p>`}
+  if(hoy_)m+=M.tarjeta();
   m+=`<div class="chips" role="group" aria-label="Sesión">${D.filter(d=>!P||!d.off||d.extra||d.id===S.day).map(d=>`<button data-a="day" data-v="${esc(d.id)}" aria-pressed="${d.id===S.day}">${esc(d.name)}</button>`).join('')}</div>`;
   if(hoy_&&!C_?.fin)m+=aviso(L);
   if(L.length)m+=`<div class="list">${L.map(e=>{const s=guardado(e.id),p=s?null:rx(e);return`<button class="it ex" data-a="act" data-v="${esc(e.id)}"><span class="dot ${s?'on':''}" aria-label="${s?'Guardado':'Pendiente'}">${s?'✓':L.indexOf(e)+1}</span><b>${esc(s?s.name:e.name)}</b><span class="r">${s?W(s.w,e.kind):p.w==null?'—':W(p.w,e.kind)}</span><span>${s?(s.ws?detalle(s,e.kind):reps(s.reps)):reps(p.t)}</span>${e.kind==='barra'?mini(s?s.w:p.w)||'<span></span>':'<span></span>'}</button>`}).join('')}</div>`;
@@ -670,8 +677,8 @@ function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fro
   <p><button data-a="medir" class="go">Guardar medidas</button></p><p class="dim">Mide por la mañana: cintura a la altura del ombligo, brazo y muslo por la parte más ancha.</p></div>
   ${cambios?`<div class="card"><h3>Último mes</h3>${cambios}</div>`:''}`}
 
-const segm=()=>`<div class="tabs" role="group" aria-label="Vista">${[['log','Logros'],['sem','Semana'],['inf','Informe'],['body','Cuerpo'],['ex','Ejercicios']].map(([k,n])=>`<button data-a="ps" data-v="${k}" aria-pressed="${(S.ps||'log')===k}">${n}</button>`).join('')}</div>`;
-function progreso(){if(S.ps==='inf')return['<h1>Progreso</h1><p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return['<h1>Progreso</h1><p>Fotos y medidas.</p>',segm()+compTxt()+cuerpoView()];if((S.ps||'log')==='log')return['<h1>Progreso</h1><p>Lo que has conseguido.</p>',segm()+logros()+C.resumenNutri()];if(S.ps==='sem')return['<h1>Progreso</h1><p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
+const segm=()=>`<div class="tabs" role="group" aria-label="Vista">${[['log','Logros'],['retos','Retos'],['sem','Semana'],['inf','Informe'],['body','Cuerpo'],['ex','Ejercicios']].map(([k,n])=>`<button data-a="ps" data-v="${k}" aria-pressed="${(S.ps||'log')===k}">${n}</button>`).join('')}</div>`;
+function progreso(){if(S.ps==='retos')return['<h1>Progreso</h1><p>Lo que te has propuesto.</p>',segm()+M.vista()];if(S.ps==='inf')return['<h1>Progreso</h1><p>Tu informe de la semana.</p>',segm()+informe()];if(S.ps==='body')return['<h1>Progreso</h1><p>Fotos y medidas.</p>',segm()+compTxt()+cuerpoView()];if((S.ps||'log')==='log')return['<h1>Progreso</h1><p>Lo que has conseguido.</p>',segm()+logros()+C.resumenNutri()];if(S.ps==='sem')return['<h1>Progreso</h1><p>Tu semana de un vistazo.</p>',segm()+semanaView()];const X=activos(),H=X.filter(e=>hist(e.id).length);if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
   const ex=X.find(e=>e.id===S.sel);let m='';
   if(ex){const p=pt(hist(ex.id).filter(s=>!s.deload),ex.kind),a=p[0],b=p.at(-1);
     m=`<div class="card"><label for="sel" style="margin-top:0">Ejercicio</label><select id="sel">${H.map(e=>`<option value="${esc(e.id)}" ${e.id===S.sel?'selected':''}>${esc(e.name)} (${esc(raw.days[e.day]?.name)})</option>`).join('')}</select>
@@ -876,7 +883,7 @@ function render(){const has=DAYS().length,tab=S.tab==='guia'?'rut':S.tab;
   if(!has&&!document.getElementById('bienvenida'))X.bienvenida(false);if(has&&ready)document.querySelector('#bienvenida:has(#imp)')?.remove();
   const[h,m]=!has?inicio():{hoy,com:C.view,cal:calendario,prog:progreso,rut:rutina,guia}[S.tab]();
   document.body.classList.toggle('wk',has>0&&S.tab==='hoy'&&!!(S.act||S.check));
-  app.innerHTML=`<header><div class="w">${h}</div></header><main class="w">${m}</main>`;chart();keep();C.after();tick();}
+  app.innerHTML=`<header><div class="w">${h}</div></header><main class="w">${m}</main>`;chart();keep();C.after();M.boton();tick();}
 const typing=()=>/^(INPUT|SELECT)$/.test(document.activeElement?.tagName);
 let late=false;const soft=()=>{if(typing())late=true;else{late=false;render()}};
 document.addEventListener('focusout',()=>setTimeout(()=>late&&soft(),250));
@@ -940,8 +947,9 @@ const diaEntreno=f=>{const L=SES().filter(s=>s.date===f);
   const id=f===today()?nextDay():null,d=raw.days[id];return d?{hecho:false,nombre:d.name,series:sum(EXS(id).map(e=>e.sets))}:null};
 const X=Extras({S,raw,put,esc,kg,num,today,addDays,SES,EXS,hist,pesoMax,historias,musculos,MUS,silueta,calientes,cuerpos,draft,sid,guardado,actual,toast,render,sum,uid,LS,compartir,TPL,sinTildes});
 const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render,diaEntreno});Object.assign(A,C.A,X.A);
+const M=Metas({S,raw,put,esc,kg,num,today,addDays,wd,SES,DAYS,historias,pesoMax,kilos,medidasDe,cumplido:d=>C.cumplido(d),uid,toast,fd,dowDe,A});Object.assign(A,M.A);
 function bump(k){const e=exNow(),d=draft(e);d.u=1;pesoBase(d,kg(Math.max(0,(num(d.ws[d.done.indexOf(false)]??d.w)??(e.kind==='barra'?20:0))+k*e.step)))}
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const y=scrollY,sel=b.dataset.v===undefined?`[data-a="${b.dataset.a}"]`:`[data-a="${b.dataset.a}"][data-v="${b.dataset.v}"]`;const was=snap();A[b.dataset.a](b.dataset.v);if(b.dataset.a!=='back')track(was);late=false;render();if(b.dataset.a==='back')scrollTo(0,backY);if(!['tab','act','save','lista','start','empezar','check','edit','tpl','dl1','back','pick','regd'].includes(b.dataset.a)&&!/^c(go|pick|padd|qadd|dsave|gsave)/.test(b.dataset.a))scrollTo(0,y);document.querySelector(sel)?.focus({preventScroll:true})});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const y=scrollY,sel=b.dataset.v===undefined?`[data-a="${b.dataset.a}"]`:`[data-a="${b.dataset.a}"][data-v="${b.dataset.v}"]`;const was=snap();A[b.dataset.a](b.dataset.v);if(b.dataset.a!=='back')track(was);late=false;render();if(b.dataset.a==='back')scrollTo(0,backY);if(!['tab','act','save','lista','start','empezar','check','edit','tpl','dl1','back','pick','regd'].includes(b.dataset.a)&&!/^(c(go|pick|padd|qadd|dsave|gsave)|q(ir|reto|meta|ver))/.test(b.dataset.a))scrollTo(0,y);document.querySelector(sel)?.focus({preventScroll:true})});
 document.addEventListener('input',ev=>{const t=ev.target;C.input(t);
   if(t.id==='peso'||t.classList.contains('ws')){const e=exNow(),d=draft(e);d.u=1;
     if(t.id==='peso'){pesoBase(d,t.value);$('art').innerHTML=art(e.kind,num(d.w))}else{const k=+t.dataset.s;d.ws=d.ws.map((x,i)=>i===k||(i>k&&!d.done[i])?t.value:x);const p=$('peso');if(p)p.value=d.ws[d.done.indexOf(false)]}
