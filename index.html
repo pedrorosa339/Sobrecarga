@@ -361,7 +361,7 @@ function ficha(ex){const d=draft(ex),p=rx(ex),saved=cur()?.e?.[ex.id],L=EXS(S.da
 function chequeo(){const x=raw.state['salud-'+today()]||{},P=raw.state['dolor-'+today()]?.z||{};
   const h=`<button class="link" data-a="nocheck">‹ Hoy</button><h1>Antes de empezar</h1>`;
   let m=ZONAS().map((z,i)=>`<div class="card"><b>Dolor: ${esc(z.toLowerCase())}</b><div class="opt" style="margin-bottom:0">${['0 a 3','4 o 5','Más de 5'].map((t,v)=>`<button data-a="pain" data-v="${i}-${v}" aria-pressed="${P[z]===v}">${t}</button>`).join('')}</div></div>`).join('');
-  m+=`<div class="card"><b>¿Cuánto has dormido?</b><div class="opt" style="margin-bottom:0">${[[5,'Menos de 6'],[6,'6'],[7,'7'],[8,'8 o más']].map(([v,t])=>`<button data-a="sl" data-v="${v}" aria-pressed="${!!x.sueno&&Math.min(8,Math.max(5,Math.floor(x.sueno)))===v}">${t}</button>`).join('')}</div></div>
+  m+=(x.sr?`<div class="card"><b>Has dormido ${kg(x.sueno)} h</b><p class="dim" style="margin-bottom:0">Según tu reloj.</p></div>`:`<div class="card"><b>¿Cuánto has dormido?</b><div class="opt" style="margin-bottom:0">${[[5,'Menos de 6'],[6,'6'],[7,'7'],[8,'8 o más']].map(([v,t])=>`<button data-a="sl" data-v="${v}" aria-pressed="${!!x.sueno&&Math.min(8,Math.max(5,Math.floor(x.sueno)))===v}">${t}</button>`).join('')}</div></div>`)+`
     ${ZONAS().length?'<p class="dim">Con 0 a 3 y normal a la mañana siguiente, progresa. Hinchazón, bloqueo o fallo de la articulación cuentan como más de 5.</p>':''}
     <div class="foot"><div class="w"><button class="go" data-a="empezar">Empezar</button></div></div>`;
   return[h,m]}
@@ -545,7 +545,7 @@ function cambio(ex){const id=ex.sub||ex.id,o=raw.ex[id],L=alternativas(o.name);i
   if(S.alts!==id)return`<p><button class="link" data-a="alts" data-v="${esc(id)}">${ex.sub?'Volver a elegir ejercicio':'¿Máquina ocupada? Cambiar ejercicio'}</button></p>`;
   return`<div class="card"><b>Solo por hoy</b>${[[o.name],...L].map(([n],i)=>`<p><button data-a="alt" data-v="${i}" aria-pressed="${n===ex.name}" style="width:100%">${esc(n)}</button></p>`).join('')}</div>`}
 function saludCard(){const x=raw.state['salud-'+today()]||{};
-  return`<div class="card"><b>Sueño y pasos de hoy</b><div class="g3" style="grid-template-columns:1fr 1fr"><div><label for="sueno">Horas dormidas</label><input id="sueno" inputmode="decimal" autocomplete="off" value="${x.sueno?kg(x.sueno):''}"></div><div><label for="pasos">Pasos</label><input id="pasos" inputmode="numeric" autocomplete="off" value="${x.pasos||''}"></div></div><p style="margin-bottom:0"><button data-a="salud">Guardar sueño y pasos</button></p></div>`}
+  return`<div class="card"><b>Sueño y pasos de hoy</b><div class="g3" style="grid-template-columns:1fr 1fr"><div><label for="sueno">Horas dormidas</label><input id="sueno" inputmode="decimal" autocomplete="off" value="${x.sueno?kg(x.sueno):''}" ${x.sr?'readonly':''}></div><div><label for="pasos">Pasos</label><input id="pasos" inputmode="numeric" autocomplete="off" value="${x.pasos||''}" ${x.pr?'readonly':''}></div></div>${x.sr&&x.pr?'<p class="dim" style="margin-bottom:0">Según tu reloj.</p>':`<p style="margin-bottom:0"><button data-a="salud">Guardar sueño y pasos</button></p>`}</div>`}
 function avisoCopia(){const c=LS.get('sp-copia');if(!SES().length||(c&&days(c,today())<7))return'';
   return`<div class="note"><p><b>Guarda una copia.</b> ${c?'La última es del '+fd(c)+'.':'Aún no tienes ninguna.'} Tus datos solo están en este móvil.</p><button data-a="exp">Guardar copia</button></div>`}
 function avisoDia(){if(date()!==today()||cur())return'';const x=proximo(today());if(!x||x.en===0)return'';const tp=tipoHoy(today());if(tp==='ent')return'';
@@ -747,12 +747,12 @@ function subir(forzar){return ghCola=ghCola.then(async()=>{if(!GH||!SES().length
 async function recuperar(){try{const sha=await shaRemota();if(!sha)return toast('Todavía no hay ninguna copia en GitHub.');const x=await gh('/contents/copia.json',{},'application/vnd.github.raw+json');if(!x.ok)throw x.status;
     const t=await x.text();clearTimeout(ghT);if(await importar(new File([t],'copia.json'))===false)return;GH.sha=sha;GH.sucio=0;GH.conflicto=false;GH.error='';ghSave();render();toast('✓ Copia recuperada')}
   catch(c){toast(typeof c==='number'?falloGh(c):'No se ha podido recuperar.')}}
-// sueño y pasos que deja el proceso diario; lo que hayas apuntado a mano manda
+// sueño y pasos que deja el proceso diario; lo del reloj manda sobre lo apuntado a mano
 async function garmin(){if(!GH)return;
-  try{const x=await gh('/contents/reloj.json',{},'application/vnd.github.raw+json');if(x.ok){const J=await x.json(),a=delReloj(J),b=delGasto(J);if(a||b)soft()}}catch{}
+  try{const x=await gh('/contents/reloj.json',{},'application/vnd.github.raw+json');if(x.ok){const J=await x.json();if(delReloj(J))soft()}}catch{}
   try{const x=await gh('/contents/garmin.json',{},'application/vnd.github.raw+json');if(!x.ok)return;let hay=false;
     for(const[d,v]of Object.entries(await x.json())){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const a=raw.state['salud-'+d]||{},n={...a};
-      for(const k of['sueno','pasos'])if(!a[k]&&Number(v[k])>0)n[k]=Number(v[k]);if(n.sueno!==a.sueno||n.pasos!==a.pasos){put('state','salud-'+d,n);hay=true}
+      for(const[k,m]of[['sueno','sr'],['pasos','pr']])if(Number(v[k])>0){n[k]=Number(v[k]);n[m]=1}if(JSON.stringify(n)!==JSON.stringify(a)){put('state','salud-'+d,n);hay=true}
       const q={};for(const k of['vfc','vfcMin','bateria','pulso','nota'])if(Number(v[k])>0)q[k]=Number(v[k]);if(typeof v.vfcEstado==='string')q.vfcEstado=v.vfcEstado;
       if(Object.keys(q).length&&JSON.stringify(q)!==JSON.stringify(raw.state['reloj-'+d])){put('state','reloj-'+d,q);hay=true}}
     GH.garmin=today();ghSave();if(hay)soft()}catch{}}
@@ -773,7 +773,6 @@ function delReloj(J){let hay=false;const pon=(c,i,d)=>{if(JSON.stringify(raw[c][
       e[ex.id]={name:ex.name,w,reps:L.map(y=>y.reps),...(ws.some(k=>k!==w)?{ws}:{}),rir:null,n:ex.sets,lo:ex.lo}}
     put('ses',d+'_'+dia.x.id,{date:d,day:dia.x.id,dayName:dia.x.name,ts:Date.now(),fin:Date.now(),deload:false,src:'reloj',e});put('state','imp-'+d,{ok:1});hay=true}
   return hay}
-function delGasto(J){let hay=false;for(const[d,v]of Object.entries(J.gasto||{}))if(FECHA.test(d)&&Number(v.total)>0){const x={total:Number(v.total),activa:Number(v.activa)||0,reposo:Number(v.reposo)||0};if(JSON.stringify(raw.state['gasto-'+d])!==JSON.stringify(x)){put('state','gasto-'+d,x);hay=true}}return hay}
 const serieTxt=x=>`${x.kg?kg(x.kg)+' kg × ':''}${x.reps}`,
  relojDia=d=>{const x=raw.state['serie-'+d];if(!x)return'';return x.act.map(a=>`<div class="list" style="margin-bottom:10px"><div class="it"><b>Del reloj: ${esc(a.nombre)}</b></div>${a.ej.map(e=>{const p=e.s.map(y=>y.desc).filter(Boolean);
    return`<div class="it"><b>${esc(e.n)}</b><span>${e.s.map(serieTxt).join(', ')}${p.length?` · descanso ${mmss(Math.round(sum(p)/p.length))}`:''}</span></div>`}).join('')}${a.sin?`<div class="it"><span>${a.sin} series de ejercicios que no reconozco.</span></div>`:''}</div>`).join('')};
@@ -949,7 +948,7 @@ const A={
   const{w,waist,...resto}=o;put('body',d,w||waist?{...raw.body[d],...(w?{w}:{}),...(waist?{waist}:{})}:raw.body[d]||null);put('state','medidas-'+d,Object.keys(resto).length?resto:null);toast('✓ Medidas guardadas')},
  async delfoto(){if(S.del!=='foto'){S.del='foto';return}S.del=null;await op('readwrite',s=>s.delete(today()+'_'+(S.vista||'frente')));cargaFotos()},alts(v){S.alts=v},
  alt(i){const id=S.alts,o=raw.ex[id];ALTS[sid()+'|'+id]=+i?alternativas(o.name)[i-1][0]:'';LS.set('sp-alt',ALTS);S.alts=null},
- salud(){const h=num($('sueno').value),p=num($('pasos').value);if((h!=null&&h>16)||(p!=null&&p>100000))return toast('Revisa las cifras.');put('state','salud-'+today(),h||p?{...(h?{sueno:h}:{}),...(p?{pasos:Math.round(p)}:{})}:null);toast('✓ Guardado')},
+ salud(){const h=num($('sueno').value),p=num($('pasos').value);if((h!=null&&h>16)||(p!=null&&p>100000))return toast('Revisa las cifras.');const o=raw.state['salud-'+today()]||{};put('state','salud-'+today(),h||p?{...(h?{sueno:h,...(o.sr?{sr:1}:{})}:{}),...(p?{pasos:Math.round(p),...(o.pr?{pr:1}:{})}:{})}:null);toast('✓ Guardado')},
  dow(v){const[id,n]=v.split('|');put('days',id,{...raw.days[id],dow:+n});S.day=null},act(v){S.act=v;scrollTo(0,0)},
  'w-'(){bump(-1)},'w+'(){bump(1)},
  'r-'(i){const d=draft(exNow()),was=d.done[i];d.u=1;d.reps[i]=Math.max(0,d.reps[i]-1);d.done[i]=d.reps[i]>0;if(!was&&d.done[i])startRest(exNow())},'r+'(i){const d=draft(exNow()),was=d.done[i];d.u=1;d.reps[i]++;d.done[i]=true;if(!was)startRest(exNow())},
