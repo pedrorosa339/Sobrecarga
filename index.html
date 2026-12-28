@@ -198,26 +198,55 @@ function proximo(f){const D=DAYS().filter(d=>!d.off&&dowDe(d)!=null);for(let k=0
 function addDays(f,n){const t=new Date(f+'T12:00');t.setDate(t.getDate()+n);return iso(t)}
 
 // ---------- músculos trabajados y mapa del cuerpo
-const MUS={pecho:'Pecho',dorsal:'Dorsal',espalda:'Espalda alta',hf:'Hombro delantero',hl:'Hombro lateral',hp:'Hombro posterior',bi:'Bíceps',tri:'Tríceps',abd:'Abdomen',obl:'Oblicuos',lum:'Lumbar',glu:'Glúteo',cua:'Cuádriceps',fem:'Femoral',adu:'Aductores',gem:'Gemelo'};
-const REGLAS=[[/pallof|plancha lateral/,{obl:1,abd:.5}],[/bicho muerto|crunch|plancha/,{abd:1}],[/perro de muestra/,{lum:1,glu:.5}],[/extension lumbar/,{lum:1,glu:.5}],
- [/curl femoral/,{fem:1}],[/peso muerto/,{fem:1,glu:1,lum:.5}],[/hip thrust|puente de gluteo|elevacion de cadera/,{glu:1,fem:.5}],[/abduccion|gluteo medio|patada trasera/,{glu:1}],[/aduccion/,{adu:1}],
- [/extension de cuadriceps/,{cua:1}],[/prensa|sentadilla|zancada|subida al cajon/,{cua:1,glu:.5}],[/gemelo/,{gem:1}],
- [/rotacion externa/,{hp:.5}],[/posterior|pajaros|face pull/,{hp:1,espalda:.5}],[/lateral/,{hl:1}],[/militar/,{hf:1,hl:.5,tri:.5}],
- [/triceps|frances/,{tri:1}],[/apertura|pec fly/,{pecho:1}],[/fondos/,{pecho:1,tri:1}],[/banca|inclinado|press de pecho|press plano/,{pecho:1,hf:.5,tri:.5}],
- [/jalon|pullover|dominada/,{dorsal:1,bi:.5}],[/remo/,{espalda:1,dorsal:.5,bi:.5}],[/curl/,{bi:1}]];
+const MUS={pecs:'Pecho superior',pec:'Pecho medio e inferior',hf:'Deltoides anterior',hl:'Deltoides lateral',hp:'Deltoides posterior',man:'Manguito rotador',trap:'Trapecio superior',esp:'Trapecio medio y romboides',dorsal:'Dorsal ancho',lum:'Lumbar',
+ bi:'Bíceps y braquial',tri:'Tríceps',ant:'Antebrazo',serr:'Serrato',abd:'Recto abdominal',obl:'Oblicuos',glu:'Glúteo mayor',glm:'Glúteo medio',cua:'Cuádriceps',fem:'Femoral',adu:'Aductores',gem:'Gemelo',sol:'Sóleo',tib:'Tibial anterior'};
+const GRANDES=['pec','pecs','dorsal','esp','hl','hp','bi','tri','cua','fem','glu','gem'];
+const REGLAS=[[/pallof/,{obl:1,abd:.5}],[/plancha lateral/,{obl:1,abd:.5,glm:.5}],[/bicho muerto|crunch|plancha/,{abd:1,obl:.5}],[/perro de muestra/,{lum:1,glu:.5}],[/extension lumbar/,{lum:1,glu:.5,fem:.5}],
+ [/curl femoral/,{fem:1,gem:.5}],[/peso muerto/,{fem:1,glu:1,lum:.5,ant:.5}],[/hip thrust|puente de gluteo|elevacion de cadera/,{glu:1,fem:.5}],[/abduccion|gluteo medio/,{glm:1}],[/patada trasera/,{glu:1}],[/aduccion/,{adu:1}],
+ [/extension de cuadriceps/,{cua:1}],[/prensa|sentadilla|zancada|subida al cajon/,{cua:1,glu:.5,adu:.5}],[/gemelo sentado/,{sol:1,gem:.5}],[/gemelo/,{gem:1,sol:.5}],
+ [/rotacion externa/,{man:1,hp:.5}],[/posterior|pajaros|face pull/,{hp:1,esp:.5,man:.5}],[/lateral/,{hl:1,trap:.5}],[/militar/,{hf:1,hl:.5,tri:.5,trap:.5,serr:.5}],
+ [/triceps|frances/,{tri:1}],[/apertura|pec fly/,{pec:1,pecs:.5}],[/fondos/,{pec:1,tri:1,hf:.5}],[/inclinado/,{pecs:1,pec:.5,hf:.5,tri:.5}],[/banca|press de pecho|press plano/,{pec:1,pecs:.5,hf:.5,tri:.5,serr:.5}],
+ [/pullover/,{dorsal:1,serr:.5}],[/jalon|dominada/,{dorsal:1,bi:.5,esp:.5,ant:.5}],[/remo/,{esp:1,dorsal:.5,hp:.5,bi:.5,ant:.5}],[/curl martillo/,{bi:1,ant:1}],[/curl/,{bi:1,ant:.5}]];
 const sinTildes=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),musculos=n=>REGLAS.find(x=>x[0].test(sinTildes(n)))?.[1]||{};
-const calor=v=>!v?'var(--soft)':v<4?'#ffd27a':v<8?'#ff9f43':v<12?'#f4632e':'#c81d25';
-function mapa(V){const p=(k,d)=>`<path d="${d}" fill="${calor(V[k])}" stroke="var(--dim)" stroke-width=".8"><title>${MUS[k]}: ${kg(V[k]||0)} series</title></path>`,
-  two=(k,d,c=60)=>p(k,d)+`<g transform="translate(${2*c},0) scale(-1,1)">${p(k,d)}</g>`,
-  base=`<g fill="none" stroke="var(--dim)" stroke-width="1"><circle cx="60" cy="18" r="13"/><path d="M53 30v7M67 30v7"/><path d="M22 92L15 132M30 93L20 134M98 92L105 132M90 93L100 134"/><circle cx="17" cy="138" r="5"/><circle cx="103" cy="138" r="5"/><path d="M40 250h13M67 250h13"/></g>`;
-  const front=base+two('hf','M40 41Q29 40 26 52L30 62Q38 55 42 47Z')+two('hl','M26 52Q22 58 23 68L30 62Z')+two('pecho','M59 45Q46 40 42 47Q37 56 36 62Q46 72 59 67Z')+two('bi','M23 69L31 63Q34 76 30 91L22 89Q20 78 23 69Z')
-   +two('espalda','M52 37L41 41L58 43Z')+two('obl','M36 65L47 72L48 108L40 112Q42 90 36 65Z')+p('abd','M48 71Q60 68 72 71L71 112Q60 122 49 112Z')+two('adu','M54 124L59 128L57 170L50 150Z')
-   +two('cua','M41 116Q49 118 53 126L50 151L55 174L45 181Q36 150 41 116Z')+two('gem','M45 196Q53 196 53 214L49 238L45 238Q40 212 45 196Z')+two('tri','M21 71L20 88L16 86Q17 76 21 71Z');
-  const back=base+p('espalda','M53 36L67 36L80 43Q68 56 60 80Q52 56 40 43Z')+two('hp','M40 43Q28 41 25 55L29 63Q36 52 46 49Z')+two('hl','M25 55Q22 60 23 68L29 63Z')+two('dorsal','M37 56Q48 56 58 82L57 98L43 100Q40 78 37 56Z')
-   +two('tri','M23 69L31 62Q35 76 30 91L22 89Q20 78 23 69Z')+p('lum','M48 99L72 99L72 116L60 122L48 116Z')+two('glu','M42 112Q52 112 59 124L58 140Q46 146 39 136Q38 122 42 112Z')
-   +two('fem','M39 142Q48 148 58 143L55 184L44 186Q37 164 39 142Z')+two('gem','M44 193Q56 190 55 208Q53 220 50 240L46 240Q39 208 44 193Z');
-  return`<div style="display:flex;justify-content:center;gap:12px">${[[front,'Delante'],[back,'Detrás']].map(([g,t])=>`<figure style="margin:0;flex:1;max-width:170px;text-align:center"><svg viewBox="0 0 120 256" role="img" aria-label="${t}" style="width:100%">${g}</svg><figcaption class="dim">${t}</figcaption></figure>`).join('')}</div>
-  <p class="dim" style="display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center">${[[0,'0'],[1,'1 a 3'],[4,'4 a 7'],[8,'8 a 11'],[12,'12 o más']].map(([v,t])=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${calor(v)};border:1px solid var(--line)"></i> ${t}</span>`).join('')}</p>`}
+// Medio cuerpo; el otro lado es su reflejo.
+const SIL='M100 51L91 50L90 64Q80 72 66 76Q48 78 45 100L42 132L34 168L24 210L19 236L20 252L27 258L32 250L35 238L46 205L56 172L64 140L68 122L71 150L76 190L70 214L66 245L69 282L76 318L71 345L75 378L81 408L76 428L95 430L94 410L96 372L97 345L92 318L97 285L100 240Z';
+const FRENTE={trap:['M90 57L89 66L72 75L89 76Z'],hf:['M73 77Q62 80 60 94L63 108Q73 98 79 78Z'],hl:['M71 76Q52 77 47 96L46 113Q55 108 59 99Q60 83 71 76Z'],
+ pecs:['M99 79L80 79Q70 88 66 101Q82 91 99 95Z'],pec:['M99 97Q82 93 65 104Q65 118 74 125Q89 131 99 123Z'],
+ bi:['M59 111Q67 110 64 128Q61 148 51 163Q44 162 44 150Q46 123 59 111Z','M46 113Q43 130 43 146Q40 140 41 126Z'],ant:['M43 166Q53 162 54 173Q47 200 36 231L27 228Q30 194 43 166Z'],
+ serr:['M67 118L80 128L69 130Z','M68 133L81 140L70 144Z','M70 147L81 152L72 157Z'],
+ abd:['M86 129Q92 126 99 128V144H86Z','M86 147H99V163H86Z','M86 166H99V182H86Z','M86 185H99V224Q90 214 86 198Z'],
+ obl:['M83 132L72 160Q76 178 77 193L73 212L84 222L83 160Z'],glm:['M71 214L81 227Q73 236 69 246Q67 228 71 214Z'],
+ adu:['M98 238L86 231Q87 262 93 288L98 268Z'],cua:['M80 229Q91 244 89 272L86 308Q79 298 77 270Q74 244 80 229Z','M71 232Q75 250 74 262L80 300L76 313Q66 272 71 232Z','M89 276Q97 294 92 312Q86 320 83 309Q84 292 89 276Z'],
+ tib:['M76 334Q84 342 85 370L85 402L81 402Q72 366 76 334Z'],gem:['M91 335Q97 350 94 372L89 386Q87 356 91 335Z']};
+const ESPALDA={trap:['M99 53L91 57L90 66L69 77Q86 80 99 90Z'],esp:['M99 92L72 80Q84 94 91 126L99 154Z'],hp:['M69 80Q56 81 52 97L60 107Q69 93 83 88Z'],hl:['M66 77Q49 78 46 98L45 113Q53 106 51 97Q54 82 66 77Z'],
+ man:['M82 91Q70 95 62 108L72 122Q81 116 89 115Z'],dorsal:['M64 113L73 125Q82 119 90 119L98 156L96 180L78 194Q70 158 64 113Z'],lum:['M99 158L91 168Q87 190 90 214L99 220Z'],obl:['M76 196L86 190L82 212L73 213Z'],
+ tri:['M61 109Q68 120 63 136L52 162Q50 140 53 122Z','M51 108Q43 122 41 146L45 160Q50 150 50 130Q51 120 57 111Z'],ant:['M42 165Q53 162 54 174Q47 200 36 231L27 228Q30 194 42 165Z'],
+ glm:['M90 208L73 213Q66 224 68 240Q78 227 94 222Z'],glu:['M99 223Q84 220 73 236Q64 251 72 263Q88 271 99 258Z'],
+ fem:['M72 267Q79 272 85 269L82 316L76 322Q68 294 72 267Z','M87 270L97 264Q98 292 90 319L85 316Z'],
+ gem:['M75 330Q82 326 83 340L82 371Q72 358 75 330Z','M85 330Q96 332 95 352Q92 372 84 376Z'],sol:['M76 367L82 381L93 373L90 402L84 406L80 395Z']};
+const TONOS=['#ffd27a','#ff9f43','#f4632e','#c81d25'],CORTES={sem:[.5,6,10,16],ses:[.5,3,5,7]};
+const calor=(v,t='sem')=>{let i=-1;CORTES[t].forEach((c,k)=>{if((v||0)>=c)i=k});return i<0?'var(--line)':TONOS[i]};
+function figura(V,cara,t,toca){const M=cara==='d'?FRENTE:ESPALDA,half=Object.entries(M).map(([k,P])=>`<g fill="${calor(V[k],t)}"${toca?` data-a="mus" data-v="${k}" style="cursor:pointer"`:''}${toca&&S.mus===k?' stroke="var(--ink)" stroke-width="2"':' stroke="var(--card)" stroke-width="1"'}><title>${MUS[k]}: ${kg(V[k]||0)} series</title>${P.map(d=>`<path d="${d}"/>`).join('')}</g>`).join(''),
+  side=`<path d="${SIL}" fill="var(--soft)" stroke="var(--dim)" stroke-width="1.6"/>`,relleno=`<path d="${SIL}" fill="var(--soft)"/>`,espejo=x=>`${x}<g transform="translate(200,0) scale(-1,1)">${x}</g>`;
+  return`<svg viewBox="12 4 176 432" role="img" aria-label="Cuerpo visto ${cara==='d'?'de frente':'de espaldas'}" style="width:100%">${espejo(side)}${espejo(relleno)}<ellipse cx="100" cy="30" rx="16" ry="21" fill="var(--soft)" stroke="var(--dim)" stroke-width=".7"/>${espejo(half)}</svg>`}
+const leyenda=t=>{const c=CORTES[t],T=['0',`${t==='sem'?'1':'0,5'} a ${c[1]-.5}`,`${c[1]} a ${c[2]-.5}`,`${c[2]} a ${c[3]-.5}`,`${c[3]} o más`];
+  return`<p class="dim" style="display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center">${T.map((x,i)=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${i?TONOS[i-1]:'var(--line)'}"></i> ${x}</span>`).join('')}</p>`};
+const mapa=(V,t='sem')=>`<div style="display:flex;justify-content:center;gap:14px">${[['d','Delante'],['e','Detrás']].map(([c,n])=>`<figure style="margin:0;flex:1;max-width:180px;text-align:center">${figura(V,c,t)}<figcaption class="dim">${n}</figcaption></figure>`).join('')}</div>${leyenda(t)}`;
+function volumen(ini,fin){const V={},X={};for(const s of SES())if(s.date>=ini&&s.date<=fin)for(const e of Object.values(s.e||{}))for(const[k,v]of Object.entries(musculos(e.name))){V[k]=(V[k]||0)+v*e.reps.length;(X[k]=X[k]||{})[e.name]=(X[k][e.name]||0)+e.reps.length}return{V,X}}
+function zonas(ini,fin){const{V,X}=volumen(ini,fin),cara=S.cara||'d',k=S.mus;let det='';
+  if(k){const v=V[k]||0,ult=SES().filter(s=>s.date<=fin&&Object.values(s.e||{}).some(e=>musculos(e.name)[k])).at(-1)?.date,
+     semanas=[3,2,1,0].map(n=>({d:addDays(ini,-7*n),v:volumen(addDays(ini,-7*n),addDays(fin,-7*n)).V[k]||0})),max=Math.max(10,...semanas.map(x=>x.v)),
+     plan=sum(activos().filter(e=>!raw.days[e.day]?.extra).map(e=>(musculos(e.name)[k]||0)*e.sets));
+    det=`<div class="note"><div class="row sp"><h3>${MUS[k]}</h3><button class="link" data-a="mus" data-v="${k}">Cerrar</button></div>
+      <p><b>${kg(v)} series</b> esta semana${plan?`, de ${kg(plan)} que trae tu rutina`:''}. ${v>=10?'Llega a la referencia de 10.':`Por debajo de la referencia de 10 (faltan ${kg(10-v)}).`}</p>
+      ${Object.entries(X[k]||{}).map(([n,c])=>`<div class="row sp"><span>${esc(n)}</span><span>${c} serie${c===1?'':'s'} × ${kg(musculos(n)[k])}</span></div>`).join('')}
+      <p class="dim" style="margin-bottom:4px">${ult?`Última vez: ${fd(ult)}.`:'Sin registros todavía.'} Últimas 4 semanas:</p>
+      <div style="display:flex;gap:8px;align-items:flex-end;height:74px">${semanas.map(x=>`<div style="flex:1;text-align:center;font-size:12px"><div style="height:${x.v/max*48+2}px;background:${calor(x.v)};border-radius:4px"></div>${kg(x.v)}<br><span class="dim">${fd(x.d)}</span></div>`).join('')}</div></div>`}
+  const faltan=GRANDES.filter(g=>(V[g]||0)<10).sort((a,b)=>(V[a]||0)-(V[b]||0));
+  return`<div class="card"><h3>Zonas trabajadas</h3><div class="opt" role="group" aria-label="Vista del cuerpo">${[['d','Delante'],['e','Detrás']].map(([c,n])=>`<button data-a="cara" data-v="${c}" aria-pressed="${cara===c}">${n}</button>`).join('')}</div>
+    <div style="max-width:300px;margin:8px auto">${figura(V,cara,'sem',true)}</div>${leyenda('sem')}<p class="dim">Toca un músculo para ver su detalle. Un músculo que ayuda cuenta media serie.</p>${det}
+    ${Object.entries(V).sort((a,b)=>b[1]-a[1]).map(([m,v])=>`<button class="it" data-a="mus" data-v="${m}"><b>${MUS[m]}</b><span class="r">${kg(v)}</span><span class="bar" style="grid-column:1/-1"><i style="width:${Math.min(100,v/16*100)}%;background:${calor(v)}"></i></span></button>`).join('')||'<p class="dim">Aún no hay series esta semana.</p>'}
+    ${faltan.length&&Object.keys(V).length?`<p class="dim">Grupos grandes aún por debajo de 10 series: ${faltan.map(g=>MUS[g].toLowerCase()).join(', ')}.</p>`:''}</div>`}
 const media=v=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
 // ---------- resumen de una sesión. Calorías aproximadas: tiempo (3 MET) más el trabajo de mover el peso.
 function resumen(ses){const bw=Object.entries(raw.body).filter(([d,x])=>x.w&&d<=ses.date).sort().at(-1)?.[1].w||75,V={};let sets=0,vol=0,seg=0;
@@ -226,17 +255,16 @@ function resumen(ses){const bw=Object.entries(raw.body).filter(([d,x])=>x.w&&d<=
     for(const[k,v]of Object.entries(musculos(e.name)))V[k]=(V[k]||0)+v*n}
   const kcal=Math.round((3*3.5*bw/200*seg/60+vol*9.81*.5/(.2*4184))/10)*10;
   return`<div class="nums"><div><b>${sets}</b><span>series</span></div><div><b>${new Intl.NumberFormat('es-ES').format(Math.round(vol))}</b><span>kg movidos</span></div><div><b>${kcal}</b><span>kcal aprox.</span></div></div>
-  <div class="card">${mapa(V)}<p class="dim">Calorías estimadas, con un margen amplio (un 30 % arriba o abajo). No incluyen el calentamiento.</p></div>`}
+  <div class="card">${mapa(V,'ses')}<p class="dim">Calorías estimadas, con un margen amplio (un 30 % arriba o abajo). No incluyen el calentamiento.</p></div>`}
 function semanaView(){const t=today(),ini=addDays(t,-wd(t)+7*(S.wk||0)),fin=addDays(ini,6),F=[...Array(7)].map((_,i)=>addDays(ini,i)),
-  L=SES().filter(s=>s.date>=ini&&s.date<=fin),V={};
-  for(const s of L)for(const e of Object.values(s.e||{}))for(const[k,v]of Object.entries(musculos(e.name)))V[k]=(V[k]||0)+v*e.reps.length;
+  L=SES().filter(s=>s.date>=ini&&s.date<=fin);
   const sets=sum(L.map(s=>sum(Object.values(s.e||{}).map(e=>e.reps.length)))),plan=DAYS().filter(d=>!d.off&&dowDe(d)!=null).length,
    H=F.map(d=>raw.state['salud-'+d]).filter(Boolean),su=media(H.map(x=>x.sueno).filter(Boolean)),pa=media(H.map(x=>x.pasos).filter(Boolean)),
    we=media(F.map(d=>raw.body[d]?.w).filter(Boolean)),ci=F.map(d=>raw.body[d]?.waist).filter(Boolean).at(-1),R=v=>v==null?'—':kg(Math.round(v*10)/10);
   const dolor=ZONAS().map(z=>{const v=F.map(d=>raw.state['dolor-'+d]?.z?.[z]).filter(x=>x!=null);return[z,v.length?['0 a 3','4 o 5','Más de 5'][Math.max(...v)]:'sin apuntar']});
   return`<div class="card"><div class="row sp"><button data-a="wk" data-v="-1" aria-label="Semana anterior">‹</button><h3>${S.wk?`${fd(ini)} a ${fd(fin)}`:'Esta semana'}</h3><button data-a="wk" data-v="1" aria-label="Semana siguiente" ${S.wk?'':'disabled'}>›</button></div></div>
   <div class="nums"><div><b>${new Set(L.map(s=>s.date)).size}${plan?`/${plan}`:''}</b><span>días entrenados</span></div><div><b>${sets}</b><span>series</span></div><div><b>${R(we)}</b><span>peso medio (kg)</span></div></div>
-  <div class="card"><h3>Zonas trabajadas</h3>${mapa(V)}<p class="dim">Series de la semana. Un músculo que ayuda cuenta media serie.</p>${Object.entries(V).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row sp"><span>${MUS[k]}</span><b>${kg(v)}</b></div>`).join('')||'<p class="dim">Aún no hay series esta semana.</p>'}</div>
+  ${zonas(ini,fin)}
   <div class="nums"><div><b>${R(ci)}</b><span>cintura (cm)</span></div><div><b>${R(su)}</b><span>horas de sueño</span></div><div><b>${pa==null?'—':new Intl.NumberFormat('es-ES').format(Math.round(pa))}</b><span>pasos al día</span></div></div>
   ${dolor.length?`<div class="card"><h3>Dolor máximo</h3>${dolor.map(([z,v])=>`<div class="row sp"><span>${esc(z)}</span><b>${v}</b></div>`).join('')}</div>`:''}`}
 
@@ -401,7 +429,7 @@ const A={
  pick(v){S.sd=v;S.month=v.slice(0,7);S.del=null;scrollTo(0,0)},mon(v){const[y,m]=S.month.split('-').map(Number);S.month=iso(new Date(y,m-1+ +v,1)).slice(0,7)},
  regd(){S.date=S.sd===today()?null:S.sd;S.day=S.act=null;S.tab='hoy';scrollTo(0,0)},
  delex(){if(S.del!==S.act)return S.del=S.act;S.del=null;const s=cur(),e={...s.e},k=exNow().id;delete e[k];delete S.draft[sid()+'|'+k];put('ses',sid(),Object.keys(e).length?{...s,e}:null);toast('Registro borrado')},
- res(){S.res=sid()},day(v){S.day=v;S.act=null},wk(v){S.wk=Math.min(0,(S.wk||0)+ +v)},ps(v){S.ps=v},alts(v){S.alts=v},
+ res(){S.res=sid()},mus(v){S.mus=S.mus===v?null:v;if(v&&!FRENTE[v])S.cara='e';else if(v&&!ESPALDA[v])S.cara='d'},cara(v){S.cara=v},day(v){S.day=v;S.act=null},wk(v){S.wk=Math.min(0,(S.wk||0)+ +v)},ps(v){S.ps=v},alts(v){S.alts=v},
  alt(i){const id=S.alts,o=raw.ex[id];ALTS[sid()+'|'+id]=+i?alternativas(o.name)[i-1][0]:'';LS.set('sp-alt',ALTS);S.alts=null},
  salud(){const h=num($('sueno').value),p=num($('pasos').value);if((h!=null&&h>16)||(p!=null&&p>100000))return toast('Revisa las cifras.');put('state','salud-'+today(),h||p?{...(h?{sueno:h}:{}),...(p?{pasos:Math.round(p)}:{})}:null);toast('✓ Guardado')},
  dow(v){const[id,n]=v.split('|');put('days',id,{...raw.days[id],dow:+n});S.day=null},act(v){S.act=v;scrollTo(0,0)},
