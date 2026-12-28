@@ -173,6 +173,20 @@ h1.voz{font-weight:600;font-size:30px}
 .sesion .vermas{display:block;width:100%;text-decoration:none;color:var(--dim);font-size:14px}.sesion .go{margin-top:10px}.sesion .bar{margin:0 0 10px}
 nav{left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:576px;margin:auto;border-radius:32px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 90%,transparent);padding:0 6px}
 body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}#rest{bottom:calc(84px + env(safe-area-inset-bottom))}.toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+/* Comida: lo de cada día a la vista, el resto plegado */
+.fecha{display:flex;align-items:center;gap:8px}.fecha b{min-width:52px;text-align:center;font-size:14px}
+.redondo{width:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;font-size:20px}.redondo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.redondo:disabled{opacity:.3}
+.resumen{background:var(--card);border-radius:24px;padding:20px;margin:12px 0;box-shadow:inset 0 0 0 1px var(--edge)}.falta{margin:0 0 4px;color:var(--dim)}.falta b{font-size:44px;font-weight:600;letter-spacing:-.04em;color:var(--ink)}
+.macro{margin:12px 0;font-size:14px}.macro span{color:var(--dim)}.macro span b{color:var(--ink);font-weight:600}.macro .bar{margin-top:6px;height:6px}.macro.prot .bar i{background:var(--prot)}.resumen>.dim{font-size:13px;margin:0}
+.comidas{background:var(--card);border-radius:22px;padding:2px 14px;margin:12px 0;box-shadow:inset 0 0 0 1px var(--edge)}
+.comida{display:flex;align-items:center;gap:8px;padding:12px 0}.comida+.comida{border-top:1px solid var(--line)}
+.comida .que{flex:1;display:block;text-align:left;background:none;padding:0;border:0;border-radius:8px;font-weight:400}.comida small{display:block;font-size:12px;color:var(--dim)}.comida .que b{display:block;font-size:15px;font-weight:500;line-height:1.3}.comida .que span{display:block;font-size:13px;color:var(--dim)}
+.redondo.si{background:var(--ink);color:var(--bg)}.marca{width:30px;height:30px;border-radius:50%;background:var(--act);color:var(--bg);display:grid;place-items:center;flex:none}.marca svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.plegable{background:var(--card);border-radius:18px;margin:8px 0;box-shadow:inset 0 0 0 1px var(--edge)}.plegable>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 18px;font-weight:500;font-size:15px}.plegable>summary::-webkit-details-marker{display:none}.plegable>summary::after{content:"›";color:var(--dim);font-size:20px;line-height:1;transition:transform .15s}.plegable[open]>summary::after{transform:rotate(90deg)}
+.plegable>div{padding:0 18px 14px}.plegable .card,.plegable .list{background:none;box-shadow:none;padding:0;margin:0}.plegable .it{padding-inline:0}
+.enlaces{display:flex;gap:8px;margin:16px 0}.enlaces button{flex:1;background:none;box-shadow:inset 0 0 0 1px var(--line);font-size:13px;padding:8px 4px;color:var(--ink)}
+.vias{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.vias button{font-size:13px;padding:8px 2px}
+.comidas+.go,.resumen+.go{margin-top:12px}
 @media (prefers-reduced-motion:reduce){.capa *{animation:none!important}.confeti{display:none}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style></head><body>

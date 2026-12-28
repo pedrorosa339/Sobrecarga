@@ -60,15 +60,34 @@ function cuerpo(){const d=date(),x=raw.body[d]||{},a=avg(d),
 function anillos(t,g){const arco=(r,v,m,col)=>{const L=2*Math.PI*r;return`<circle cx="110" cy="110" r="${r}" fill="none" style="stroke:var(--soft)" stroke-width="18"/>${v>0?`<circle cx="110" cy="110" r="${r}" fill="none" stroke="${col}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${Math.min(1,v/m)*L} ${L}" transform="rotate(-90 110 110)"/>`:''}`},q=g.kcal-t.kcal;
   return`<svg class="anillos" viewBox="0 0 220 220" role="img" aria-label="Calorías ${r0(t.kcal)} de ${g.kcal}, proteína ${r0(t.p)} de ${g.p} gramos">${arco(96,t.kcal,g.kcal,'#3d6bff')}${g.p?arco(72,t.p,g.p,'#ffc23d'):''}<text class="n" x="110" y="116" text-anchor="middle">${r0(Math.abs(q))}</text><text class="t" x="110" y="138" text-anchor="middle">${q>=0?'kcal te faltan':'kcal de más'}</text></svg>
   <div class="ley"><span><i style="background:#3d6bff"></i>Calorías ${r0(t.kcal)} de ${r0(g.kcal)}</span><span><i style="background:#ffc23d"></i>Proteína ${r0(t.p)} de ${r0(g.p)} g</span></div>`}
+// plegables: lo secundario se abre solo si lo pides
+const mas=(k,t,c)=>`<details class="plegable" data-mas="${k}"${S.mas===k?' open':''}><summary>${t}</summary><div>${c}</div></details>`;
+const ICO=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`,
+  MASI=ICO('<path d="M12 5v14M5 12h14"/>'),CAMBIO=ICO('<path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/>'),QUITA=ICO('<path d="M18 6 6 18M6 6l12 12"/>'),HECHO=ICO('<path d="M20 6 9 17l-5-5"/>');
+function resumen(t,g){if(!g.kcal)return`<div class="resumen"><p>Pon tus objetivos y verás aquí lo que te falta cada día.</p><button class="go" data-a="cgogoal">Poner mis objetivos</button></div>`;
+  const q=g.kcal-t.kcal,barra=(n,v,m,u,cls)=>`<div class="macro ${cls}"><div class="row sp"><span>${n}</span><span><b>${r0(v)}</b> de ${r0(m)} ${u}</span></div><div class="bar"><i style="width:${m?Math.min(100,v/m*100):0}%"></i></div></div>`;
+  return`<div class="resumen"><p class="falta"><b>${r0(Math.abs(q))}</b> ${q>=0?'kcal te quedan':'kcal de más'}</p>${barra('Calorías',t.kcal,g.kcal,'kcal','')}${g.p?barra('Proteína',t.p,g.p,'g','prot'):''}<p class="dim">Hidratos ${r0(t.c)} g, grasa ${r0(t.f)} g</p></div>`}
+// una fila por comida: hecha, planeada o apuntada aparte
+function filaHecha(x){return`<div class="comida hecha"><span class="marca">${HECHO}</span><div class="que"><small>${SLOT[x.slot]?hueco(x.slot,x.date):'Además'}</small><b>${esc(x.name)}</b><span>${r0(x.kcal)} kcal, ${r0(x.p)} g prot</span></div>
+  ${S.del===x.id?`<button class="link bad" data-a="cdel" data-v="${esc(x.id)}">¿Quitar?</button>`:`<button class="redondo" data-a="cdel" data-v="${esc(x.id)}" aria-label="Quitar ${esc(x.name)}">${QUITA}</button>`}</div>`}
+function filaPlan(d,k,apuntar){const e=menu(d)[k],x=e&&raw.food[e.id];if(!x)return'';const sobra=x.n>1&&seguidos(d,k,e.id)>0;
+  return`<div class="comida"><button class="que" data-a="cprec" data-v="${k}"><small>${hueco(k,d)}</small><b>${esc(x.name)}</b><span>${r0(e.q*x.kcal)} kcal, ${r0(e.q*x.p)} g prot${e.q!==1?`, ${amount(e.q,'r')}`:''}${sobra?', ya cocinado':''}</span></button>
+  <button class="redondo" data-a="cgocambio" data-v="${k}" aria-label="Cambiar ${esc(x.name)}">${CAMBIO}</button>${apuntar?`<button class="redondo si" data-a="cplog" data-v="${k}" aria-label="Apuntar ${esc(x.name)}">${MASI}</button>`:''}</div>`}
+function comidasDelDia(d,L){const filas=Object.keys(SLOT).map(k=>{const h=L.filter(x=>x.slot===k);return h.length?h.map(filaHecha).join(''):filaPlan(d,k,true)}).join('')+L.filter(x=>!SLOT[x.slot]).map(filaHecha).join('');
+  return filas?`<div class="comidas">${filas}</div>`:''}
 function dia(){if(date()===today()&&!raw.state['menu-'+today()]&&nutri().fase)generar(today());
-  const d=date(),L=logs(d),t=total(L),g=goal(d),base=nutri();
-  const h=tabs('dia')+`<h1>Comida</h1><div class="row sp"><button data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div>`;
-  let m=`<div class="hero">${g.kcal?anillos(t,g):meter('Proteína',t.p,g.p,'g')+meter('Calorías',t.kcal,g.kcal,'kcal')}<p class="dim">Hidratos ${r0(t.c)} g · Grasa ${r0(t.f)} g</p>${extra(d)?`<p class="dim">Además hoy: ${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}<button class="link" data-a="cgogoal">${g.kcal?'Cambiar objetivos':'Poner mis objetivos'}</button></div>
-  <button class="go" data-a="cgoadd">Añadir comida</button><p><button data-a="cgoplan" style="width:100%">Ver y preparar mañana</button></p>`;
-  m+=dormir(d,L,t,g);
-  if(L.length)m+=`<div class="list" style="margin-top:12px">${L.map(x=>`<div class="it"><b>${esc(x.name)}</b><button class="link bad" data-a="cdel" data-v="${esc(x.id)}">${S.del===x.id?'¿Seguro?':'Quitar'}</button><span>${amount(x.qty,x.unit)} · ${r0(x.p)} g prot · ${r0(x.kcal)} kcal</span></div>`).join('')}</div>`;
-  if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p>${a.d?`<div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${g.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${g.kcal}</button></div>`:''}</div>`}
-  return[h,m+plan(d,L)+suplementos(d)+cuerpo()]}
+  const d=date(),L=logs(d),t=total(L),g=goal(d),base=nutri(),tipo=tipoDia(d),hayPlan=Object.keys(menu(d)).length;
+  const h=tabs('dia')+`<div class="top"><h1>Comida</h1><div class="fecha"><button class="redondo" data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button class="redondo" data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div></div>`;
+  let m=resumen(t,g)+comidasDelDia(d,L);
+  if(!hayPlan)m+=sugerencias(d,L);
+  m+=`<button class="go" data-a="cgoadd">Añadir ${L.length||hayPlan?'otra cosa':'comida'}</button>`;
+  const noche=dormir(d,L,t,g);
+  if(noche)m+=estadoDia(d)?.ok||t.kcal>g.kcal*1.1?noche:mas('noche',`Antes de dormir: te faltan ${r0(Math.max(0,g.kcal-t.kcal))} kcal`,noche);
+  if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();if(a.d)m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p><div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${g.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${g.kcal}</button></div></div>`}
+  m+=mas('tipo',`Tipo de día: ${TIPO[tipo].toLowerCase()}`,`<div class="opt" role="group" aria-label="Tipo de día">${Object.entries(TIPO).map(([k,n])=>`<button data-a="ctipo" data-v="${k}" aria-pressed="${tipo===k}">${n}</button>`).join('')}</div>${extra(d)?`<p class="dim">${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}`);
+  m+=mas('supl','Suplementos',suplementos(d));
+  m+=`<div class="enlaces"><button data-a="cgoplan">Preparar mañana</button><button data-a="cgogoal">Objetivos</button><button data-a="qir" data-v="medidas">Peso y cintura</button></div>`;
+  return[h,m]}
 
 // ---------- antes de dormir: qué tomar para llegar, según el tiempo que queda
 // [nombre, ingredientes [nombre,g,kcal,p,c,f por 100], lleva cacao]
@@ -199,13 +218,15 @@ function preparar(d){const L=Object.keys(SLOT).map(k=>({k,e:menu(d)[k]})).filter
 function calendarioComidas(){const d=S.f.d,g=goal(d),t=tipoDia(d),ses=sesion(d),M=menu(d);
   const T=total(Object.values(M).filter(e=>raw.food[e.id]).map(e=>per(raw.food[e.id],e.q)));
   const chips=`<div class="chips" role="group" aria-label="Día">${[0,1,2,3,4,5,6].map(n=>{const f=shift(today(),n);return`<button data-a="cpday" data-v="${f}" aria-pressed="${f===d}">${nombreDia(f)}</button>`}).join('')}</div>`;
-  let m=chips+`<div class="opt" style="margin-bottom:8px" role="group" aria-label="Tipo de día">${Object.entries(TIPO).map(([k,n])=>`<button data-a="cptipo" data-v="${k}" aria-pressed="${t===k}">${n}</button>`).join('')}</div>${ses?`<p>Toca <b>${esc(ses)}</b></p>`:''}`;
+  let m=chips;
   if(!g.kcal||!g.fase)m+='<div class="note"><p>Para planificar, elige antes una fase y guarda tus objetivos.</p><button data-a="cgogoal">Elegir objetivos</button></div>';
   else if(!FOODS().some(x=>x.fase))m+='<div class="note"><p>Importa antes tu recetario desde «Añadir comida».</p></div>';
-  else m+=`<div class="list">${comidas(d,false)}</div><p class="dim">Total: ${r0(T.kcal)} de ${g.kcal} kcal · ${r0(T.p)} de ${g.p} g de proteína</p><button class="link" data-a="cpredo">Rehacer este día</button>
-    <h2>${d===today()?'Para preparar':'Déjalo preparado'}</h2>${preparar(d)}${suplementos(d)}`;
-  m+=`<h2>Mi semana</h2><p class="dim">Toca un día para cambiarlo entre entreno, funcional y descanso.</p><div class="list">${['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((n,i)=>`<button class="it" data-a="cweek" data-v="${i}"><b>${n}</b><span class="r">${TIPO[semana()[i]]}</span></button>`).join('')}</div>`;
-  return[tabs('plan')+'<h1>Plan de comidas</h1>',m]}
+  else m+=`<p class="dim">${ses?`Toca ${esc(ses)}. `:''}${r0(T.kcal)} de ${g.kcal} kcal, ${r0(T.p)} de ${g.p} g de proteína</p><div class="comidas">${Object.keys(SLOT).map(k=>filaPlan(d,k,false)).join('')}</div>
+    ${mas('prep',d===today()?'Cómo prepararlo':'Dejarlo preparado',preparar(d))}${mas('supl','Suplementos',suplementos(d))}`;
+  m+=mas('ptipo',`Tipo de día: ${TIPO[t].toLowerCase()}`,`<div class="opt" role="group" aria-label="Tipo de día">${Object.entries(TIPO).map(([k,n])=>`<button data-a="cptipo" data-v="${k}" aria-pressed="${t===k}">${n}</button>`).join('')}</div>`);
+  m+=mas('semana','Mi semana tipo',`<p class="dim">Toca un día para cambiarlo entre entreno, funcional y descanso.</p><div class="list">${['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((n,i)=>`<button class="it" data-a="cweek" data-v="${i}"><b>${n}</b><span class="r">${TIPO[semana()[i]]}</span></button>`).join('')}</div>`);
+  if(g.kcal&&g.fase)m+='<p style="text-align:center"><button class="link" data-a="cpredo">Proponer otros platos para este día</button></p>';
+  return[tabs('plan')+'<h1>Plan</h1>',m]}
 
 // ---------- suplementos (consejos generales, no una pauta médica)
 const link=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
@@ -220,7 +241,7 @@ function suplementos(d){const t=tipoDia(d),entrena=t!=='des',L=[];
   L.push(['Proteína en polvo','Es comida, no hace falta si llegas al objetivo con los platos. Úsala para completar lo que falte.']);
   L.push(['Creatina',`${link('https://pmc.ncbi.nlm.nih.gov/articles/PMC7871530','3 a 5 g al día')}, también en descanso, sin fase de carga.`]);
   L.push(['Melatonina (si la tomas)',`No subas la dosis. En España ${link('https://www.farmaceuticos.com/wp-content/uploads/2026/09/INFOGRAFIA-COMPLEMENTOSALIMENTICIOS-MAGNESIO-OMEGA3-MELATONINA-2026.pdf','desde 2 mg se considera medicamento')}: coméntalo con tu médico.`]);
-  return`<h2>Suplementos ${d===today()?'hoy':'ese día'}</h2><div class="card">${L.map(([n,x])=>`<p><b>${n}.</b> ${x}</p>`).join('')}<p class="dim">Consejo general. Consulta antes si tienes problemas de riñón o tensión, o tomas medicación.</p></div>`}
+  return`<div class="card">${L.map(([n,x])=>`<p><b>${n}.</b> ${x}</p>`).join('')}<p class="dim">Consejo general. Consulta antes si tienes problemas de riñón o tensión, o tomas medicación.</p></div>`}
 
 // ---------- cambiar un plato del día
 function opciones(){const F=S.f,norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=norm(F.q||'').split(/\s+/).filter(Boolean),fase=nutri().fase;
@@ -275,22 +296,24 @@ function compra(){const usos={},frio={};for(const d of fechas())for(const e of O
   return{items,otros:[...otros].sort(),platos:platos.sort((a,b)=>a.name.localeCompare(b.name,'es'))}}
 const hallados=()=>{const q=(S.f.rq||'').trim().toLowerCase();if(!q)return'';const L=FOODS().filter(x=>(x.txt||x.ing?.length)&&x.name.toLowerCase().includes(q)).slice(0,6);
   return L.length?`<div class="list">${L.map(x=>`<button class="it" data-a="cradd" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span class="r">Poner</span></button>`).join('')}</div>`:'<p class="dim">No hay ninguno con ese nombre.</p>'};
-function raciones(C){const boton=`<p><button data-a="cracver" aria-pressed="${!!S.f.ver}" style="width:100%">Raciones y tuppers</button></p>`;if(!S.f.ver)return boton;
-  return boton+`<div class="card">${C.platos.map(x=>`<div style="margin-bottom:14px"><p style="margin:0 0 6px">${esc(x.name)}${x.rac>1?` <span class="dim">(la receta da ${kg(x.rac)})</span>`:''}</p><div class="step"><button data-a="crmenos" data-v="${esc(x.id)}" aria-label="Menos raciones de ${esc(x.name)}">−</button><output>${kg(x.n)} ${x.n===1?'ración':'raciones'}</output><button data-a="crmas" data-v="${esc(x.id)}" aria-label="Más raciones de ${esc(x.name)}">+</button></div></div>`).join('')}
+function raciones(C){return`<div class="card">${C.platos.map(x=>`<div style="margin-bottom:14px"><p style="margin:0 0 6px">${esc(x.name)}${x.rac>1?` <span class="dim">(la receta da ${kg(x.rac)})</span>`:''}</p><div class="step"><button data-a="crmenos" data-v="${esc(x.id)}" aria-label="Menos raciones de ${esc(x.name)}">−</button><output>${kg(x.n)} ${x.n===1?'ración':'raciones'}</output><button data-a="crmas" data-v="${esc(x.id)}" aria-label="Más raciones de ${esc(x.name)}">+</button></div></div>`).join('')}
   <label for="c-rq">Añadir otro plato para tuppers</label><input id="c-rq" data-crq autocomplete="off" value="${esc(S.f.rq||'')}"><div id="crres">${hallados()}</div>
   ${C.platos.some(x=>x.cambiado)?'<p><button data-a="crplan">Volver a las del plan</button></p>':''}<p class="dim">Si haces más raciones que las de la receta, puede que no quepan en el vaso: cocina en varias tandas.</p></div>`}
 const setRac=(id,f)=>{const x=compra().platos.find(p=>p.id===id);if(x)setCompra({rac:{...cs().rac,[id]:Math.max(0,f(x.n))}})};
 function listaCompra(){const h=tabs('shop')+'<h1>Compra</h1>',g=nutri();
-  let m=`<div class="chips" role="group" aria-label="Día de compra"><span class="dim">Compro el</span>${Object.entries(DIAS).map(([k,n])=>`<button data-a="cdia" data-v="${k}" aria-pressed="${diaCompra()===+k}">${n}</button>`).join('')}</div>`;
-  if(!g.kcal||!g.fase||!FOODS().some(x=>x.fase))return[h,m+'<div class="note"><p>Para hacer la lista, importa tu recetario y guarda una fase en tus objetivos.</p><button data-a="cgogoal">Elegir objetivos</button></div>'];
+  const diasC=`<div class="chips" role="group" aria-label="Día de compra"><span class="dim">Compro el</span>${Object.entries(DIAS).map(([k,n])=>`<button data-a="cdia" data-v="${k}" aria-pressed="${diaCompra()===+k}">${n}</button>`).join('')}</div>`;
+  let m='';
+  if(!g.kcal||!g.fase||!FOODS().some(x=>x.fase))return[h,'<div class="note"><p>Para hacer la lista, importa tu recetario y guarda una fase en tus objetivos.</p><button data-a="cgogoal">Elegir objetivos</button></div>'];
   const F=fechas(),C=compra(),ok=new Set(cs().ok),faltan=C.items.filter(x=>!ok.has(x.key)).length;
-  m+=`<p class="dim">Semana del ${fd(F[0])} al ${fd(F.at(-1))}. Te faltan ${faltan} de ${C.items.length} productos. Toca lo que ya tengas.</p>`+raciones(C);
+  m+=`<p class="dim">Semana del ${fd(F[0])} al ${fd(F.at(-1))}. Te faltan ${faltan} de ${C.items.length} productos. Toca lo que ya tengas.</p>`;
   let p='';C.items.forEach((x,i)=>{if(x.p!==p){m+=`${p?'</div>':''}<h2>${x.p}</h2><div class="list">`;p=x.p}
     m+=`<button class="it ex" style="grid-template-columns:34px minmax(0,1fr) auto" data-a="ctick" data-v="${i}" aria-pressed="false"><span class="dot ${ok.has(x.key)?'on':''}" style="grid-row:auto" aria-label="${ok.has(x.key)?'Comprado':'Pendiente'}">${ok.has(x.key)?'✓':''}</span><b>${esc(x.n)}</b><span class="r">${x.q}</span>${x.hielo?`<span style="grid-column:2/-1">❄ ${x.hielo}</span>`:''}</button>`});
   if(p)m+='</div>';
   if(C.otros.length)m+=`<h2>Revisa que tienes</h2><div class="card"><p>${esc(C.otros.join(', '))}.</p></div>`;
   m+=`<div class="card"><label for="c-extra" style="margin-top:0">Añadir otra cosa</label><input id="c-extra" data-cf="extra" autocomplete="off" value=""><p><button data-a="cextra">Añadir a la lista</button></p></div>
-  <button class="go" data-a="cshare">Compartir la lista</button><p><button data-a="crehacer" style="width:100%">${S.f.seguro?'¿Seguro? Cambia los platos':'Rehacer los platos de esta semana'}</button></p><div class="row" style="margin-top:8px"><button data-a="cclean">Desmarcar todo</button>${cs().extra.length?'<button data-a="cnoextra">Quitar lo que añadí</button>':''}</div>`;
+  <button class="go" data-a="cshare">Compartir la lista</button>`;
+  m+=mas('rac','Raciones y día de compra',diasC+raciones(C));
+  m+=mas('lista','Más opciones',`<p><button data-a="crehacer" style="width:100%">${S.f.seguro?'¿Seguro? Cambia los platos':'Rehacer los platos de esta semana'}</button></p><div class="row"><button data-a="cclean">Desmarcar todo</button>${cs().extra.length?'<button data-a="cnoextra">Quitar lo que añadí</button>':''}</div>`);
   return[h,m]}
 const setCompra=o=>put('state','compra',{...cs(),...o});
 
@@ -317,14 +340,14 @@ function matches(){const F=S.f,norm=s=>String(s).normalize('NFD').replace(/[\u03
   return[...FOODS(),...FRESCOS,...(q.length?MERCA:[])].filter(x=>q.every(w=>norm(x.name).includes(w))&&(!F.cat||x.cat===F.cat)).sort((a,b)=>(b.used||0)-(a.used||0)||(a.src==='usda')-(b.src==='usda')||a.name.localeCompare(b.name,'es'))}
 function results(){const L=matches().filter(x=>!S.f.edit||raw.food[x.id]),q=S.f.qty;return L.length?`<div class="list">${L.slice(0,40).map(x=>{const g=x.unit==='g',o=per(x,g?100:q);return`<button class="it" data-a="${g?'cgoprod':S.f.edit?'cgodish':x.txt?'cgorec':'cpick'}" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span class="r">${r0(o.kcal)} kcal</span><span>${r0(o.p)} g de proteína ${g?'por 100 g':''}</span></button>`}).join('')}</div>${L.length>40?`<p class="dim">Hay ${L.length-40} más: escribe para afinar.</p>`:''}`:'<p class="dim">No hay ninguno con ese nombre.</p>'}
 function add(){const F=S.f,rec=FOODS().some(x=>x.src==='recetario');
-  return[back()+'<h1>Añadir</h1>',`<button class="go" data-a="cgotexto" style="margin-bottom:8px">Escribir lo que he comido</button><div class="opt" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:8px"><button data-a="cgoscan">Código de barras</button><button data-a="cgodish">Nuevo plato</button><button data-a="cgoquick">A mano</button></div>
-  <label for="c-q">Buscar en tus platos y alimentos</label><input id="c-q" data-cq autocomplete="off" value="${esc(F.q||'')}">
+  return[back()+'<h1>Añadir</h1>',`<input id="c-q" data-cq autocomplete="off" aria-label="Buscar en tus platos y alimentos" placeholder="Buscar comida o plato" value="${esc(F.q||'')}">
+  <div class="vias"><button data-a="cgotexto">Escribir</button><button data-a="cgoscan">Escanear</button><button data-a="cgoquick">A mano</button><button data-a="cgodish">Nuevo plato</button></div>
   <div class="chips" role="group" aria-label="Momento"><button data-a="ccat" data-v="" aria-pressed="${!F.cat}">Todo</button>${Object.entries(CAT).map(([k,t])=>`<button data-a="ccat" data-v="${k}" aria-pressed="${F.cat===k}">${t}</button>`).join('')}</div>
-  <div class="row" role="group" aria-label="Raciones" style="margin:8px 0"><span class="dim">Raciones</span>${[.5,1,1.5,2].map(v=>`<button data-a="cqty" data-v="${v}" aria-pressed="${F.qty===v}">${kg(v)}</button>`).join('')}</div>
   ${F.edit?'<p class="note">Toca un plato para cambiarlo o borrarlo.</p>':''}<div id="cres">${results()}</div>
-  ${FOODS().length?`<button class="link" data-a="cedit">${F.edit?'Terminar de cambiar':'Cambiar o borrar mis platos'}</button>`:''}
-  <p style="margin-top:16px"><label class="file">${rec?'Actualizar mi recetario':'Importar mi recetario'}<input type="file" id="cimp" accept=".json,application/json"></label></p>
-  <p class="dim" style="font-size:13px">Productos envasados: Open Food Facts (licencia ODbL). Productos de Mercadona: Open Food Facts. Alimentos frescos: USDA.</p>`]}
+  ${mas('anadir','Raciones, recetario y más',`<div class="row" role="group" aria-label="Raciones"><span class="dim">Raciones</span>${[.5,1,1.5,2].map(v=>`<button data-a="cqty" data-v="${v}" aria-pressed="${F.qty===v}">${kg(v)}</button>`).join('')}</div>
+  ${FOODS().length?`<p><button data-a="cedit">${F.edit?'Terminar de cambiar':'Cambiar o borrar mis platos'}</button></p>`:''}
+  <p><label class="file">${rec?'Actualizar mi recetario':'Importar mi recetario'}<input type="file" id="cimp" accept=".json,application/json"></label></p>
+  <p class="dim" style="font-size:13px">Productos envasados y de Mercadona: Open Food Facts (licencia ODbL). Alimentos frescos: USDA.</p>`)}`]}
 
 // ---------- producto (por 100 g)
 function prod(){const F=S.f,d=F.d,o=per({unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f)},N(d.g));
