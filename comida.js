@@ -36,11 +36,11 @@ function cuerpo(){const d=date(),x=raw.body[d]||{},a=avg(d),
 function dia(){if(date()===today()&&!raw.state['menu-'+today()]&&nutri().fase)generar(today());
   const d=date(),L=logs(d),t=total(L),g=goal(d),base=nutri();
   const h=tabs('dia')+`<h1>Comida</h1><div class="row sp"><button data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div>`;
-  let m=`<div class="hero">${meter('Proteína',t.p,g.p,'g')}${meter('Calorías',t.kcal,g.kcal,'kcal')}<p class="dim">Hidratos ${r0(t.c)} g · Grasa ${r0(t.f)} g</p>${extra(d)?`<p class="dim">Objetivo de hoy: ${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}<button class="link" data-a="cgogoal">${g.kcal?'Cambiar objetivos':'Poner mis objetivos'}</button></div>
+  let m=`<div class="hero">${meter('Proteína',t.p,g.p,'g')}${meter('Calorías',t.kcal,g.kcal,'kcal')}<p class="dim">Hidratos ${r0(t.c)} g · Grasa ${r0(t.f)} g</p>${d===today()?notaGasto():''}${extra(d)?`<p class="dim">Además hoy: ${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}<button class="link" data-a="cgogoal">${g.kcal?'Cambiar objetivos':'Poner mis objetivos'}</button></div>
   <button class="go" data-a="cgoadd">Añadir comida</button><p><button data-a="cgoplan" style="width:100%">Ver y preparar mañana</button></p>`;
   m+=dormir(d,L,t,g);
   if(L.length)m+=`<div class="list" style="margin-top:12px">${L.map(x=>`<div class="it"><b>${esc(x.name)}</b><button class="link bad" data-a="cdel" data-v="${esc(x.id)}">${S.del===x.id?'¿Seguro?':'Quitar'}</button><span>${amount(x.qty,x.unit)} · ${r0(x.p)} g prot · ${r0(x.kcal)} kcal</span></div>`).join('')}</div>`;
-  if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p>${a.d?`<div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${base.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${base.kcal}</button></div>`:''}</div>`}
+  if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p>${a.d?`<div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${g.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${g.kcal}</button></div>`:''}</div>`}
   return[h,m+plan(d,L)+suplementos(d)+cuerpo()]}
 
 // ---------- antes de dormir: qué tomar para llegar, según el tiempo que queda
@@ -82,7 +82,15 @@ function sesion(d){const e=entreno(d);if(e?.hecho)return e.nombre;if(d<today()||
     if(hecha){const j=D.findIndex(x=>x.id===hecha.day);if(j>=0)i=j}else if(tipoDia(f)==='ent')i++}
   return D[((i%D.length)+D.length)%D.length].name}
 const extra=d=>nutri().split?(tipoDia(d)==='des'?-150:100):0;
-const goal=d=>{const g=nutri();return g.kcal?{...g,kcal:g.kcal+extra(d)}:g};
+// calorías según lo que gastas: media de los días completos del reloj en las dos últimas semanas
+function gasto(){const L=[];for(let n=1;n<=14;n++){const t=raw.state['gasto-'+shift(today(),-n)]?.total;if(t>=1200&&t<=6000)L.push(t)}return{n:L.length,media:L.length?Math.round(L.reduce((a,b)=>a+b,0)/L.length/10)*10:0}}
+// cuánto se mueve el objetivo: lo que tu gasto se aparta del mantenimiento previsto, con 400 kcal de tope
+function ajusteGasto(){const G=gasto(),m=raw.state.fases?.lista?.find(f=>f.fase==='Mantenimiento')?.kcal;
+  return raw.state.usargasto?.no||G.n<5||!m?0:Math.max(-400,Math.min(400,Math.round((G.media-m)/10)*10))}
+const goal=d=>{const g=nutri();return g.kcal?{...g,kcal:Math.max(1600,g.kcal+ajusteGasto())+extra(d)}:g};
+function notaGasto(){const G=gasto(),g=nutri();if(!g.kcal||!G.n)return'';if(G.n<5)return`<p class="dim">Gasto del reloj: ${G.n} de los 5 días que necesito para ajustar tus calorías.</p>`;
+  const no=raw.state.usargasto?.no,a=ajusteGasto();
+  return`<p class="dim">Tu reloj calcula que gastas unas ${G.media} kcal al día (media de ${G.n} días; es una estimación). ${no?`Uso tu cifra fija de ${g.kcal} kcal.`:a?`Por eso tu objetivo pasa de ${g.kcal} a ${Math.max(1600,g.kcal+a)} kcal${Math.abs(a)===400?', el máximo cambio que aplico':''}.`:'Coincide con lo previsto.'}</p><button class="link" data-a="cgasto">${no?'Ajustar según mi gasto':'Usar la cifra fija'}</button>`}
 function sugerencias(d,L){const g=goal(d),recetas=FOODS().filter(x=>x.fase);
   if(!recetas.length)return'<p class="dim">Importa tu recetario desde «Añadir comida» y aquí saldrán platos para cada comida.</p>';
   if(!g.kcal||!g.fase)return'<p class="dim">Elige una fase en «Objetivos» para ver qué platos te encajan hoy.</p>';
@@ -388,6 +396,7 @@ const A={
   const id=F.id||uid();put('food',id,{...raw.food[id],...(d.cat?{cat:d.cat}:{}),name:d.name.trim(),unit:'r',...o,n:N(d.n),ing:d.ing,src:raw.food[id]?.src||'propio',editado:true,used:Date.now()});toast('✓ Plato guardado');go(F.back||{v:'add',qty:1})},
  cqadd(){const d=S.f.d;S.f.err=!d.name?.trim()?'Escribe qué has comido.':num(d.kcal)==null?'Pon las calorías, aunque sean aproximadas.':'';if(S.f.err)return;addLog({name:d.name.trim(),unit:'r',kcal:N(d.kcal),p:N(d.p),c:0,f:0},1);go(null)},
  cgsave(){const d=S.f.d,k=Math.round(N(d.kcal)),p=Math.round(N(d.p));S.f.err=k<1000||k>6000?'Las calorías deben estar entre 1000 y 6000.':p<30||p>400?'La proteína debe estar entre 30 y 400 g.':'';if(S.f.err)return;put('state','nutri',{kcal:k,p,adj:today(),...(d.fase?{fase:d.fase}:{}),...(d.split?{split:true}:{})});go(null)},
+ cgasto(){put('state','usargasto',raw.state.usargasto?.no?null:{no:true})},
  cadj(v){const g=nutri();put('state','nutri',{...g,kcal:g.kcal+ +v,adj:today()})},
  cbody(){const w=num(document.getElementById('c-bw').value),c=num(document.getElementById('c-bc').value),d=date();
   if((w!=null&&(w<30||w>300))||(c!=null&&(c<40||c>200)))return toast('Revisa las medidas.');put('body',d,w||c?{...(w?{w}:{}),...(c?{waist:c}:{})}:null);toast('✓ Medidas guardadas')},
