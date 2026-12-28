@@ -208,30 +208,37 @@ const REGLAS=[[/pallof/,{obl:1,abd:.5}],[/plancha lateral/,{obl:1,abd:.5,glm:.5}
  [/triceps|frances/,{tri:1}],[/apertura|pec fly/,{pec:1,pecs:.5}],[/fondos/,{pec:1,tri:1,hf:.5}],[/inclinado/,{pecs:1,pec:.5,hf:.5,tri:.5}],[/banca|press de pecho|press plano/,{pec:1,pecs:.5,hf:.5,tri:.5,serr:.5}],
  [/pullover/,{dorsal:1,serr:.5}],[/jalon|dominada/,{dorsal:1,bi:.5,esp:.5,ant:.5}],[/remo/,{esp:1,dorsal:.5,hp:.5,bi:.5,ant:.5}],[/curl martillo/,{bi:1,ant:1}],[/curl/,{bi:1,ant:.5}]];
 const sinTildes=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),musculos=n=>REGLAS.find(x=>x[0].test(sinTildes(n)))?.[1]||{};
-// Medio cuerpo; el otro lado es su reflejo.
-const SIL='M100 51L91 50L90 64Q80 72 66 76Q48 78 45 100L42 132L34 168L24 210L19 236L20 252L27 258L32 250L35 238L46 205L56 172L64 140L68 122L71 150L76 190L70 214L66 245L69 282L76 318L71 345L75 378L81 408L76 428L95 430L94 410L96 372L97 345L92 318L97 285L100 240Z';
-const FRENTE={trap:['M90 57L89 66L72 75L89 76Z'],hf:['M73 77Q62 80 60 94L63 108Q73 98 79 78Z'],hl:['M71 76Q52 77 47 96L46 113Q55 108 59 99Q60 83 71 76Z'],
- pecs:['M99 79L80 79Q70 88 66 101Q82 91 99 95Z'],pec:['M99 97Q82 93 65 104Q65 118 74 125Q89 131 99 123Z'],
- bi:['M59 111Q67 110 64 128Q61 148 51 163Q44 162 44 150Q46 123 59 111Z','M46 113Q43 130 43 146Q40 140 41 126Z'],ant:['M43 166Q53 162 54 173Q47 200 36 231L27 228Q30 194 43 166Z'],
- serr:['M67 118L80 128L69 130Z','M68 133L81 140L70 144Z','M70 147L81 152L72 157Z'],
- abd:['M86 129Q92 126 99 128V144H86Z','M86 147H99V163H86Z','M86 166H99V182H86Z','M86 185H99V224Q90 214 86 198Z'],
- obl:['M83 132L72 160Q76 178 77 193L73 212L84 222L83 160Z'],glm:['M71 214L81 227Q73 236 69 246Q67 228 71 214Z'],
- adu:['M98 238L86 231Q87 262 93 288L98 268Z'],cua:['M80 229Q91 244 89 272L86 308Q79 298 77 270Q74 244 80 229Z','M71 232Q75 250 74 262L80 300L76 313Q66 272 71 232Z','M89 276Q97 294 92 312Q86 320 83 309Q84 292 89 276Z'],
- tib:['M76 334Q84 342 85 370L85 402L81 402Q72 366 76 334Z'],gem:['M91 335Q97 350 94 372L89 386Q87 356 91 335Z']};
-const ESPALDA={trap:['M99 53L91 57L90 66L69 77Q86 80 99 90Z'],esp:['M99 92L72 80Q84 94 91 126L99 154Z'],hp:['M69 80Q56 81 52 97L60 107Q69 93 83 88Z'],hl:['M66 77Q49 78 46 98L45 113Q53 106 51 97Q54 82 66 77Z'],
- man:['M82 91Q70 95 62 108L72 122Q81 116 89 115Z'],dorsal:['M64 113L73 125Q82 119 90 119L98 156L96 180L78 194Q70 158 64 113Z'],lum:['M99 158L91 168Q87 190 90 214L99 220Z'],obl:['M76 196L86 190L82 212L73 213Z'],
- tri:['M61 109Q68 120 63 136L52 162Q50 140 53 122Z','M51 108Q43 122 41 146L45 160Q50 150 50 130Q51 120 57 111Z'],ant:['M42 165Q53 162 54 174Q47 200 36 231L27 228Q30 194 42 165Z'],
- glm:['M90 208L73 213Q66 224 68 240Q78 227 94 222Z'],glu:['M99 223Q84 220 73 236Q64 251 72 263Q88 271 99 258Z'],
- fem:['M72 267Q79 272 85 269L82 316L76 322Q68 294 72 267Z','M87 270L97 264Q98 292 90 319L85 316Z'],
- gem:['M75 330Q82 326 83 340L82 371Q72 358 75 330Z','M85 330Q96 332 95 352Q92 372 84 376Z'],sol:['M76 367L82 381L93 373L90 402L84 406L80 395Z']};
-const TONOS=['#ffd27a','#ff9f43','#f4632e','#c81d25'],CORTES={sem:[.5,6,10,16],ses:[.5,3,5,7]};
-const calor=(v,t='sem')=>{let i=-1;CORTES[t].forEach((c,k)=>{if((v||0)>=c)i=k});return i<0?'var(--line)':TONOS[i]};
-function figura(V,cara,t,toca){const M=cara==='d'?FRENTE:ESPALDA,half=Object.entries(M).map(([k,P])=>`<g fill="${calor(V[k],t)}"${toca?` data-a="mus" data-v="${k}" style="cursor:pointer"`:''}${toca&&S.mus===k?' stroke="var(--ink)" stroke-width="2"':' stroke="var(--card)" stroke-width="1"'}><title>${MUS[k]}: ${kg(V[k]||0)} series</title>${P.map(d=>`<path d="${d}"/>`).join('')}</g>`).join(''),
-  side=`<path d="${SIL}" fill="var(--soft)" stroke="var(--dim)" stroke-width="1.6"/>`,relleno=`<path d="${SIL}" fill="var(--soft)"/>`,espejo=x=>`${x}<g transform="translate(200,0) scale(-1,1)">${x}</g>`;
-  return`<svg viewBox="12 4 176 432" role="img" aria-label="Cuerpo visto ${cara==='d'?'de frente':'de espaldas'}" style="width:100%">${espejo(side)}${espejo(relleno)}<ellipse cx="100" cy="30" rx="16" ry="21" fill="var(--soft)" stroke="var(--dim)" stroke-width=".7"/>${espejo(half)}</svg>`}
-const leyenda=t=>{const c=CORTES[t],T=['0',`${t==='sem'?'1':'0,5'} a ${c[1]-.5}`,`${c[1]} a ${c[2]-.5}`,`${c[2]} a ${c[3]-.5}`,`${c[3]} o más`];
-  return`<p class="dim" style="display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center">${T.map((x,i)=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${i?TONOS[i-1]:'var(--line)'}"></i> ${x}</span>`).join('')}</p>`};
-const mapa=(V,t='sem')=>`<div style="display:flex;justify-content:center;gap:14px">${[['d','Delante'],['e','Detrás']].map(([c,n])=>`<figure style="margin:0;flex:1;max-width:180px;text-align:center">${figura(V,c,t)}<figcaption class="dim">${n}</figcaption></figure>`).join('')}</div>${leyenda(t)}`;
+// Medio cuerpo (8 cabezas de alto); el otro lado es su reflejo. Los colores imitan un termograma.
+const SIL='M100.5 46L91 46L90 66C86 72 74 74 64 77C52 80 46 90 46 102C45 116 43 130 40 142C37 152 36 158 35 166C31 180 27 196 24 212C19 220 15 234 17 246C18 253 24 255 28 250C32 243 34 230 33 216C40 198 46 182 50 166C55 148 59 132 63 116C66 130 70 148 70 162C70 178 64 192 64 208C63 235 68 270 74 298C75 306 74 312 74 316C70 332 70 346 73 362C76 380 80 392 81 402C80 408 72 413 70 418C72 424 86 424 92 420C94 414 92 408 91 402C92 384 96 356 95 340C94 328 92 320 93 312C96 292 99 250 100.5 218Z';
+const BRAZO='M37 168Q48 168 47 178Q42 196 33 213L27 211Q29 190 37 168Z';
+const FRENTE={trap:['M91 60L90 70L72 76Q84 78 93 76Z'],hf:['M72 79Q60 82 58 96L61 108Q72 100 78 80Z'],hl:['M66 78Q50 82 49 100L49 114Q57 108 58 96Q60 84 66 78Z'],
+ pecs:['M98 79L80 79Q70 86 65 96Q82 90 98 94Z'],pec:['M98 96Q82 92 64 100Q66 114 74 120Q88 124 98 118Z'],
+ bi:['M56 112Q64 114 60 130Q57 148 49 162Q42 160 42 150Q46 122 56 112Z'],ant:[BRAZO],serr:['M68 116L78 123L70 127Z','M69 130L79 136L71 140Z','M71 143L80 148L72 153Z'],
+ abd:['M87 124Q93 121 98 123V137H87Z','M87 140H98V153H87Z','M87 156H98V170H87Z','M87 173H98V206Q91 196 87 184Z'],obl:['M84 128L73 150Q73 166 72 178L68 192L84 200Q83 170 84 128Z'],
+ glm:['M67 194L79 204Q71 212 66 220Q65 206 67 194Z'],adu:['M98 220L87 214Q88 244 93 268L98 252Z'],
+ cua:['M81 210Q91 226 89 256L86 300Q79 292 78 262Q75 230 81 210Z','M70 214Q74 234 74 250L79 296L75 306Q65 258 70 214Z','M89 270Q96 290 92 306Q86 312 83 303Q84 286 89 270Z'],
+ tib:['M76 322Q84 330 84 354L84 396L81 396Q72 352 76 322Z'],gem:['M90 324Q97 340 94 364L89 378Q87 346 90 324Z']};
+const ESPALDA={trap:['M99 52L91 60L89 70L70 77Q86 80 99 88Z'],esp:['M99 90L74 80Q84 92 91 122L99 148Z'],hp:['M69 80Q56 82 54 98L61 108Q70 94 82 88Z'],hl:['M64 78Q49 81 48 100L48 114Q55 107 53 98Q55 84 64 78Z'],
+ man:['M82 90Q70 94 62 106L72 119Q81 114 89 112Z'],dorsal:['M65 110L74 122Q82 116 90 115L98 150L96 172L76 188Q70 152 65 110Z'],lum:['M99 152L91 162Q88 182 90 202L99 208Z'],obl:['M74 188L86 181L82 199L70 200Z'],
+ tri:['M60 108Q67 118 62 134L51 160Q49 138 52 120Z','M51 107Q43 120 41 144L45 159Q49 148 49 130Q51 118 56 111Z'],ant:[BRAZO],
+ glm:['M89 196L72 198Q65 208 66 222Q78 212 94 208Z'],glu:['M99 210Q84 207 72 220Q63 235 71 248Q88 256 99 244Z'],
+ fem:['M72 252Q79 258 85 255L83 302L77 308Q68 278 72 252Z','M87 256L97 250Q98 278 91 306L85 302Z'],
+ gem:['M76 318Q83 314 84 328L82 356Q72 344 76 318Z','M86 318Q95 322 94 340Q92 356 85 362Z'],sol:['M76 356L82 368L92 360L89 390L84 394L80 382Z']};
+const TONOS=['#4ccb4a','#ffe02e','#ff8c1a','#ee2b20'],HALO=['#22b8d8','#4ccb4a','#ffe02e','#ff8c1a'],CORTES={sem:[.5,6,10,16],ses:[.5,3,5,7]};
+const nivel=(v,t='sem')=>{let i=-1;CORTES[t].forEach((c,k)=>{if((v||0)>=c)i=k});return i},calor=(v,t)=>{const i=nivel(v,t);return i<0?'var(--line)':TONOS[i]};
+let nsvg=0;
+function figura(V,cara,t,toca){const M=cara==='d'?FRENTE:ESPALDA,id='b'+(++nsvg),E=Object.entries(M),paths=P=>P.map(d=>`<path d="${d}"/>`).join(''),
+  espejo=x=>`${x}<g transform="translate(200,0) scale(-1,1)">${x}</g>`,cabeza='<ellipse cx="100" cy="31" rx="19" ry="25"/>',cuerpo=`<path d="${SIL}"/>`,
+  capa=(colores,extra)=>E.map(([k,P])=>{const i=nivel(V[k],t);return i<0?'':`<g fill="${colores[i]}" ${extra?`stroke="${colores[i]}" stroke-width="${extra}" stroke-linejoin="round"`:''}>${paths(P)}</g>`}).join(''),
+  lineas=E.map(([k,P])=>`<g${toca?` data-a="mus" data-v="${k}" style="cursor:pointer"`:''} fill="transparent" stroke="${toca&&S.mus===k?'#fff':'#06123a'}" stroke-width="${toca&&S.mus===k?2.2:.7}" stroke-opacity="${toca&&S.mus===k?1:.4}"><title>${MUS[k]}: ${kg(V[k]||0)} series</title>${paths(P)}</g>`).join('');
+  return`<svg viewBox="8 0 184 428" role="img" aria-label="Cuerpo visto ${cara==='d'?'de frente':'de espaldas'}" style="width:100%;display:block">
+  <defs><clipPath id="${id}c"><path d="${SIL}"/><path d="${SIL}" transform="translate(200,0) scale(-1,1)"/>${cabeza}</clipPath><filter id="${id}f" x="-20%" y="-10%" width="140%" height="120%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>
+  <g fill="#2a63d6" stroke="#35d6e8" stroke-width="4" stroke-opacity=".7">${espejo(cuerpo)}${cabeza}</g><g fill="#2a63d6">${espejo(cuerpo)}${cabeza}</g>
+  <g clip-path="url(#${id}c)"><g filter="url(#${id}f)">${espejo(capa(HALO,9))}${espejo(capa(TONOS,1.5))}</g></g>${espejo(lineas)}</svg>`}
+const lienzo=x=>`<div style="background:radial-gradient(ellipse at 50% 35%,#1d2f7a,#0b0f2e);border-radius:12px;padding:10px 6px">${x}</div>`;
+const leyenda=t=>{const c=CORTES[t],k_=kg,T=['0',`${t==='sem'?'1':'0,5'} a ${k_(c[1]-.5)}`,`${c[1]} a ${k_(c[2]-.5)}`,`${c[2]} a ${k_(c[3]-.5)}`,`${c[3]} o más`];
+  return`<p class="dim" style="display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center">${T.map((x,i)=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${i?TONOS[i-1]:'#2a63d6'}"></i> ${x}</span>`).join('')} series</p>`};
+const mapa=(V,t='sem')=>lienzo(`<div style="display:flex;justify-content:center;gap:10px">${[['d','Delante'],['e','Detrás']].map(([c,n])=>`<figure style="margin:0;flex:1;max-width:180px;text-align:center">${figura(V,c,t)}<figcaption style="color:#cfd8ff;font-size:14px">${n}</figcaption></figure>`).join('')}</div>`)+leyenda(t);
 function volumen(ini,fin){const V={},X={};for(const s of SES())if(s.date>=ini&&s.date<=fin)for(const e of Object.values(s.e||{}))for(const[k,v]of Object.entries(musculos(e.name))){V[k]=(V[k]||0)+v*e.reps.length;(X[k]=X[k]||{})[e.name]=(X[k][e.name]||0)+e.reps.length}return{V,X}}
 function zonas(ini,fin){const{V,X}=volumen(ini,fin),cara=S.cara||'d',k=S.mus;let det='';
   if(k){const v=V[k]||0,ult=SES().filter(s=>s.date<=fin&&Object.values(s.e||{}).some(e=>musculos(e.name)[k])).at(-1)?.date,
@@ -244,7 +251,7 @@ function zonas(ini,fin){const{V,X}=volumen(ini,fin),cara=S.cara||'d',k=S.mus;let
       <div style="display:flex;gap:8px;align-items:flex-end;height:74px">${semanas.map(x=>`<div style="flex:1;text-align:center;font-size:12px"><div style="height:${x.v/max*48+2}px;background:${calor(x.v)};border-radius:4px"></div>${kg(x.v)}<br><span class="dim">${fd(x.d)}</span></div>`).join('')}</div></div>`}
   const faltan=GRANDES.filter(g=>(V[g]||0)<10).sort((a,b)=>(V[a]||0)-(V[b]||0));
   return`<div class="card"><h3>Zonas trabajadas</h3><div class="opt" role="group" aria-label="Vista del cuerpo">${[['d','Delante'],['e','Detrás']].map(([c,n])=>`<button data-a="cara" data-v="${c}" aria-pressed="${cara===c}">${n}</button>`).join('')}</div>
-    <div style="max-width:300px;margin:8px auto">${figura(V,cara,'sem',true)}</div>${leyenda('sem')}<p class="dim">Toca un músculo para ver su detalle. Un músculo que ayuda cuenta media serie.</p>${det}
+    <div style="margin:8px 0">${lienzo(`<div style="max-width:250px;margin:auto">${figura(V,cara,'sem',true)}</div>`)}</div>${leyenda('sem')}<p class="dim">Toca un músculo para ver su detalle. Un músculo que ayuda cuenta media serie.</p>${det}
     ${Object.entries(V).sort((a,b)=>b[1]-a[1]).map(([m,v])=>`<button class="it" data-a="mus" data-v="${m}"><b>${MUS[m]}</b><span class="r">${kg(v)}</span><span class="bar" style="grid-column:1/-1"><i style="width:${Math.min(100,v/16*100)}%;background:${calor(v)}"></i></span></button>`).join('')||'<p class="dim">Aún no hay series esta semana.</p>'}
     ${faltan.length&&Object.keys(V).length?`<p class="dim">Grupos grandes aún por debajo de 10 series: ${faltan.map(g=>MUS[g].toLowerCase()).join(', ')}.</p>`:''}</div>`}
 const media=v=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
