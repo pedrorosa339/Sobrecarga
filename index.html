@@ -645,7 +645,7 @@ function informe(){const t=today(),[ini,fin]=semanaInforme(),A=SES(),de=(a,b)=>A
   ${falta.length?lista(fin>t?'Lo que queda':'Lo que ha faltado',falta.map(d=>[d.name,`${EXS(d.id).length} ejercicios`]),''):''}
   <h2>Qué cambiar</h2><div class="card">${c.slice(0,3).map(x=>`<p>${esc(x)}</p>`).join('')}</div>`}`}
 
-// ---------- medidas y fotos (las fotos se quedan en este móvil, fuera de la copia)
+// ---------- medidas y fotos (las fotos van en la copia en archivo, no en la de GitHub)
 const MEDIDAS=[['w','Peso (kg)',30,300],['waist','Cintura (cm)',40,200],['chest','Pecho (cm)',50,200],['arm','Brazo (cm)',15,70],['thigh','Muslo (cm)',30,100],['hip','Cadera (cm)',50,200]],VISTAS={frente:'Frente',lado:'Lado',espalda:'Espalda'};
 const medidasDe=()=>{const M={};for(const[d,x]of Object.entries(raw.body))M[d]={w:x.w,waist:x.waist};for(const[k,x]of Object.entries(raw.state))if(k.startsWith('medidas-'))Object.assign(M[k.slice(8)]=M[k.slice(8)]||{},x);return Object.entries(M).sort()};
 let FOTOS=null;
@@ -665,7 +665,7 @@ function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fro
   ${F.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[[fa,'fa'],[fb,'fb']].map(([f,id])=>`<div>${sel(id,f)}<img src="${f.url}" alt="${VISTAS[v]}, ${fd(f.date)}" style="width:100%;border-radius:10px;margin-top:6px"></div>`).join('')}</div>`:'<p class="dim">Haz una foto cada 2 a 4 semanas, con la misma luz, distancia y postura.</p>'}
   <label class="go" for="foto" style="display:flex;align-items:center;justify-content:center;margin-top:10px">Añadir foto de hoy (${VISTAS[v].toLowerCase()})</label><input id="foto" type="file" accept="image/*" hidden>
   ${F.some(f=>f.date===today())?`<p><button class="link bad" data-a="delfoto">${S.del==='foto'?'¿Seguro? Borrar la foto de hoy':'Borrar la foto de hoy'}</button></p>`:''}
-  <p class="dim">Las fotos solo se guardan en este móvil y no van en la copia de seguridad. Conserva los originales.</p></div>
+  <p class="dim">Las fotos se guardan en este móvil. Van en el archivo de «Guardar copia», pero no en la copia automática de GitHub.</p></div>
   <div class="card"><h3>Medidas de hoy</h3><div class="g3">${MEDIDAS.map(([k,n])=>`<div><label for="m-${k}">${n}</label><input id="m-${k}" inputmode="decimal" autocomplete="off" value="${hoy_[k]?kg(hoy_[k]):''}"></div>`).join('')}</div>
   <p><button data-a="medir" class="go">Guardar medidas</button></p><p class="dim">Mide por la mañana: cintura a la altura del ombligo, brazo y muslo por la parte más ancha.</p></div>
   ${cambios?`<div class="card"><h3>Último mes</h3>${cambios}</div>`:''}`}
@@ -761,9 +761,16 @@ const relojEnvio=()=>{if(!GH)return'';const e=RELOJ&&RELOJ.envio===GH.envio?RELO
   ${!GH.envio?'':!e?'<p>Enviado. Garmin tarda 1 o 2 minutos.</p><p><button class="link" data-a="relojver">Comprobar</button></p>':e.error?`<p class="bad">${e.error==='SystemExit'?'No se ha enviado: falta iniciar sesión en Garmin (proceso «Entrar en Garmin» en GitHub).':'El envío ha fallado. La sesión de Garmin puede haber caducado.'}</p>`:`<p>✓ ${e.sesiones} sesiones en Garmin Connect${e.avisos?', pero alguna no se ha podido programar o mandar al reloj':''}. Abre Garmin Connect y sincroniza el reloj.</p>`}</div>`};
 
 const copia=()=>{const c=LS.get('sp-copia');return`<p><button class="link" data-a="xver">Ver la bienvenida</button></p>${relojEnvio()}${nube()}<h2>Copia de seguridad</h2><p>Tus datos están solo en este móvil. ${c?'Última copia: '+fd(c)+'.':'Aún no has guardado ninguna copia.'}</p><div class="row"><button data-a="exp">Guardar copia</button><label class="file">Cargar copia<input type="file" id="imp" accept=".json,application/json"></label></div>${S.aviso?`<p role="status"><b>${esc(S.aviso)}</b></p>`:''}`};
-async function exportar(){const name=`liftboom-${today()}.json`,f=new File([JSON.stringify(pend)],name,{type:'application/json'});
-  try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}LS.set('sp-copia',today());render()}catch{}}
-async function importar(file){try{const d=JSON.parse(await file.text()),E=Object.entries(d);
+// el archivo lleva además lo que solo vive en este móvil (fotos, alternativas, récords); la clave de GitHub nunca
+const aTexto=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+async function deEsteMovil(){const k=await op('readonly',s=>s.getAllKeys()),v=await op('readonly',s=>s.getAll()),fotos={};for(let i=0;i<k.length;i++)fotos[k[i]]=await aTexto(v[i]);return{fotos,alt:ALTS,pr:LS.get('sp-pr')||{}}}
+async function reponer(m){if(!m)return 0;if(m.alt){ALTS=m.alt;LS.set('sp-alt',ALTS)}if(m.pr)LS.set('sp-pr',m.pr);let n=0;
+  for(const[k,u]of Object.entries(m.fotos||{})){const b=await(await fetch(u)).blob();await op('readwrite',s=>s.put(b,k));n++}
+  if(n){navigator.storage?.persist?.();FOTOS=null}return n}
+async function exportar(){let movil;try{movil=await deEsteMovil()}catch{return toast('No se han podido leer las fotos. Cierra la app y vuelve a intentarlo.')}
+  const n=Object.keys(movil.fotos).length,name=`liftboom-${today()}.json`,f=new File([JSON.stringify({...pend,_movil:movil})],name,{type:'application/json'});
+  try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}LS.set('sp-copia',today());render();toast(`✓ Copia guardada, con ${n} ${n===1?'foto':'fotos'}`)}catch(e){if(e?.name!=='AbortError')toast('No se ha podido guardar la copia. Vuelve a pulsar el botón.')}}
+async function importar(file){try{const d=JSON.parse(await file.text()),movil=d._movil;delete d._movil;const E=Object.entries(d);
     if(!E.length||!E.every(([k,v])=>/^(days|ex|ses|state|food|log|body)\/[\w-]+$/.test(k)&&v&&typeof v==='object'))throw 0;
     if(!E.some(([k])=>/^(days|ex|ses)\//.test(k)))return C.importar(file);
     if(d['state/plan']?.merge){
@@ -774,7 +781,8 @@ async function importar(file){try{const d=JSON.parse(await file.text()),E=Object
     for(const c of['food','log','body'])if(!E.some(([k])=>k.startsWith(c+'/')))for(const p in pend)if(p.startsWith(c+'/'))d[p]=pend[p];
     const g=pend['state/nutri'];if(g&&!d['state/nutri'])d['state/nutri']=g;
     if(DAYS().length&&!confirm('Se sustituirá todo lo que hay en la app por el contenido de la copia. ¿Seguir?'))return false;
-    if(!LS.set('sp-pend',d))throw 0;pend=d;for(const c of COL)raw[c]={};apply();S={...S,draft:{},day:null,date:null,act:null,form:null,tab:'hoy',aviso:''};LS.set('sp-draft',{})}
+    if(!LS.set('sp-pend',d))throw 0;pend=d;for(const c of COL)raw[c]={};apply();S={...S,draft:{},day:null,date:null,act:null,form:null,tab:'hoy',aviso:''};LS.set('sp-draft',{});
+    if(movil)try{const n=await reponer(movil);toast(`✓ Copia cargada, con ${n} ${n===1?'foto':'fotos'}`)}catch{toast('Datos cargados, pero alguna foto no se ha podido recuperar.')}}
   catch{S.aviso='Ese archivo no es una copia válida de la app.';say(S.aviso);render();return false}render()}
 // ---------- revisión del plan cada 4 semanas: propone cambios y solo se aplican si los aceptas
 const revDesde=()=>raw.state.revision?.d||raw.state.plan?.from,revProxima=()=>revDesde()?addDays(revDesde(),28):null,revToca=()=>!!revProxima()&&today()>=revProxima();
