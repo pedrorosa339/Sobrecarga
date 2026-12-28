@@ -38,9 +38,35 @@ function dia(){if(date()===today()&&!raw.state['menu-'+today()]&&nutri().fase)ge
   const h=tabs('dia')+`<h1>Comida</h1><div class="row sp"><button data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div>`;
   let m=`<div class="hero">${meter('Proteína',t.p,g.p,'g')}${meter('Calorías',t.kcal,g.kcal,'kcal')}<p class="dim">Hidratos ${r0(t.c)} g · Grasa ${r0(t.f)} g</p>${extra(d)?`<p class="dim">Objetivo de hoy: ${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}<button class="link" data-a="cgogoal">${g.kcal?'Cambiar objetivos':'Poner mis objetivos'}</button></div>
   <button class="go" data-a="cgoadd">Añadir comida</button><p><button data-a="cgoplan" style="width:100%">Ver y preparar mañana</button></p>`;
+  m+=dormir(d,L,t,g);
   if(L.length)m+=`<div class="list" style="margin-top:12px">${L.map(x=>`<div class="it"><b>${esc(x.name)}</b><button class="link bad" data-a="cdel" data-v="${esc(x.id)}">${S.del===x.id?'¿Seguro?':'Quitar'}</button><span>${amount(x.qty,x.unit)} · ${r0(x.p)} g prot · ${r0(x.kcal)} kcal</span></div>`).join('')}</div>`;
   if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p>${a.d?`<div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${base.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${base.kcal}</button></div>`:''}</div>`}
   return[h,m+plan(d,L)+suplementos(d)+cuerpo()]}
+
+// ---------- antes de dormir: qué tomar para llegar, según el tiempo que queda
+// [nombre, ingredientes [nombre,g,kcal,p,c,f por 100], lleva cacao]
+const I={leche:['leche semidesnatada',50,3.3,4.8,1.6],whey:['whey',390,76,8,6],avena:['avena',379,13.2,67.7,6.5],platano:['plátano',89,1.1,23,.3],skyr:['skyr',63,11,4,.2],
+  miel:['miel',304,.3,82,0],choco:['chocolate 85%',600,9,36,46],cacao:['cacao puro',228,20,58,14],nueces:['nueces',654,15,14,65],pan:['pan integral',252,13,44,3.5],pavo:['fiambre de pavo',100,20,3,3],aceite:['aceite de oliva',884,0,0,100],batido:['queso fresco batido 0%',46,8,3.5,.1]};
+const TOMAS=[['Batido gainer casero',[['leche',300],['whey',25],['avena',60],['platano',120]]],['Batido de avena y cacao',[['leche',250],['whey',25],['avena',40],['cacao',8]],1],
+  ['Skyr con avena, miel y chocolate',[['skyr',200],['avena',30],['miel',15],['choco',20]],1],['Skyr con plátano y nueces',[['skyr',200],['platano',120],['nueces',20]]],
+  ['Tostada de pavo',[['pan',70],['pavo',60],['aceite',5]]],['Vaso de leche con whey',[['leche',250],['whey',25]]],['Queso fresco batido con miel',[['batido',250],['miel',10]]],['Skyr solo',[['skyr',200]]]];
+const macros=t=>t[1].reduce((o,[k,g])=>{const i=I[k];COLS.forEach((c,n)=>o[c]+=i[n+1]*g/100);return o},{kcal:0,p:0,c:0,f:0});
+const dormirA=()=>raw.state.dormir?.h||'22:30';
+function faltanMin(){const n=new Date(),[h,m]=dormirA().split(':').map(Number),b=new Date(n);b.setHours(h,m,0,0);if(h<12&&n.getHours()>=12)b.setDate(b.getDate()+1);return Math.round((b-n)/6e4)}
+function dormir(d,L,t,g){if(d!==today()||!g.kcal)return'';const min=faltanMin(),R=g.kcal-t.kcal,Rp=Math.max(0,g.p-t.p);
+  if(new Date().getHours()<17&&min>360)return'';if(R<150&&Rp<20)return'';
+  const reloj=min<=0?'Ya es tu hora de dormir':`Quedan ${min>=60?`${Math.floor(min/60)} h ${min%60} min`:`${min} min`} para dormir`;
+  let m=`<div class="card"><p><b>${reloj}.</b> Te faltan ${r0(Math.max(0,R))} kcal y ${r0(Rp)} g de proteína.</p>`;
+  if(min<=0)m+='<p>Mejor acuéstate. Un día por debajo no cambia nada.</p>';
+  else{const e=menu(d).cen,x=e&&raw.food[e.id];let M=R,P=Rp;
+    if(x&&min>=90&&!L.some(l=>l.slot==='cen')){M-=e.q*x.kcal;P=Math.max(0,P-e.q*x.p);
+      m+=`<p>Si aún no has cenado, empieza por tu cena: <b>${esc(x.name)}</b> (${r0(e.q*x.kcal)} kcal). ${M>150?`Después te faltarían ${r0(M)} kcal.`:'Con eso llegas.'}</p><p><button data-a="cplog" data-v="cen">Apuntar la cena</button></p>`}
+    if(M>=100||P>=20){const tope=min<60?250:min<150?450:700,obj=Math.max(150,Math.min(M,tope));
+      const ops=TOMAS.map((o,i)=>{if(o[2]&&min<180)return null;const b=macros(o);let best;for(const q of[.75,1,1.25,1.5]){const k=q*b.kcal;if(k>Math.min(tope,obj+120))continue;
+          const v=Math.abs(k-obj)/obj+Math.max(0,P-q*b.p)/Math.max(P,20)*.7;if(!best||v<best.v)best={i,q,v,o,k,p:q*b.p}}return best}).filter(Boolean).sort((a,b)=>a.v-b.v).slice(0,3);
+      m+=`<p class="dim">${min<60?'Falta poco: algo ligero y fácil de digerir.':min<150?'Mejor un batido o algo de poco volumen.':'Te da tiempo a algo más completo.'}</p>`+ops.map(a=>`<div style="margin:0 0 12px"><p style="margin:0 0 6px"><b>${a.o[0]}</b> · ${r0(a.k)} kcal · ${r0(a.p)} g prot<br><span class="dim">${a.o[1].map(([k,n])=>`${Math.round(n*a.q/5)*5||Math.round(n*a.q)} g de ${I[k][0]}`).join(', ')}${a.o[2]?'. Lleva algo de cafeína':''}</span></p><button data-a="ctomar" data-v="${a.i}:${a.q}">Apuntar</button></div>`).join('');
+      if(ops.length&&M-ops[0].k>250)m+='<p>Aun así quedarás por debajo. No te llenes antes de dormir: reparte mejor mañana.</p>'}}
+  return m+`<label for="c-dormir">Me acuesto a las</label><input id="c-dormir" type="time" data-cdormir value="${esc(dormirA())}"></div>`}
 
 // ---------- según el entreno del día
 const TIPO={ent:'Entreno',fun:'Funcional',des:'Descanso'},SLOT={pre:['Antes de entrenar',0],des:['Desayuno',.25],alm:['Comida',.35],otr:['Merienda',.15],cen:['Cena',.25]};
@@ -345,6 +371,7 @@ const A={
  cpredo(){generar(S.f.d)},
  cpswap(v){const d=S.f.d,m={...menu(d)},c=candidatos(d,v,m),i=c.findIndex(x=>x.id===m[v]?.id),n=c[(i+1)%c.length];if(n){m[v]={id:n.id,q:n.q};put('state','menu-'+d,{m})}},
  cprec(v){const P=S.f?.v==='plan'?S.f:null,d=P?P.d:date(),e=menu(d)[v];go({v:'rec',id:e.id,qty:e.q,from:d,back:P})},
+ ctomar(v){const[i,q]=v.split(':'),o=TOMAS[+i];addLog({name:o[0],unit:'r',...macros(o)},+q);toast('✓ Apuntado')},
  cplog(v){const e=menu(date())[v];addLog({...findFood(e.id),cat:v},e.q)},
  cweek(v){const w=[...semana()],o=['ent','fun','des'];w[v]=o[(o.indexOf(w[v])+1)%3];put('state','semana',{d:w})},
  cfase(v){const x=raw.state.fases.lista.find(f=>f.fase===v);Object.assign(S.f.d,{fase:v,kcal:x.kcal,p:x.p})},
@@ -379,6 +406,7 @@ return{A,importar,
     else if(t.dataset.cf&&F?.d){F.d[t.dataset.cf]=t.value;
       if(F.v==='dish')$('cprev').innerHTML=prevDish();
       if(F.v==='prod'){const o=per({unit:'g',kcal:N(F.d.kcal),p:N(F.d.p),c:0,f:0},N(F.d.g));$('cprev').innerHTML=`<b>${r0(o.kcal)} kcal · ${r0(o.p)} g de proteína</b>`}}},
-  change(t){if(t.id==='cimp'&&t.files[0])importar(t.files[0])}
+  change(t){if(t.id==='cimp'&&t.files[0])importar(t.files[0]);
+    else if(t.dataset.cdormir!==undefined&&t.value){put('state','dormir',{h:t.value});render()}}
 };
 }
