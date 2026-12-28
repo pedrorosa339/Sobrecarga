@@ -79,11 +79,11 @@ const preEntreno=d=>tipoDia(d)==='des'?null:(fijo('pre')&&findFood(fijo('pre')))
 // Lo elegido en la app manda; si no, el plato que el recetario trae marcado como fijo.
 const fijo=k=>{const f=raw.state.fijos?.[k];if(f==='')return null;return f&&raw.food[f]?f:Object.keys(raw.food).find(i=>raw.food[i].fijo===k)||null};
 const hueco=(k,d)=>k==='des'&&tipoDia(d)!=='des'?'Después de entrenar':SLOT[k][0];
-function candidatos(d,k,m){const g=goal(d),libres=Object.keys(SLOT).filter(s=>s!=='pre'&&!fijo(s)),part=libres.reduce((a,s)=>a+SLOT[s][1],0)||1;
+function candidatos(d,k,m,solo){const g=goal(d),libres=Object.keys(SLOT).filter(s=>s!=='pre'&&!fijo(s)),part=libres.reduce((a,s)=>a+SLOT[s][1],0)||1;
   const puesto=Object.entries(m).filter(([s,e])=>(s==='pre'||e.id===fijo(s))&&raw.food[e.id]).map(([,e])=>per(raw.food[e.id],e.q)),fx=total(puesto);
   const K=Math.max(150,(g.kcal-fx.kcal)*SLOT[k][1]/part),P=Math.max(1,(g.p-fx.p)*SLOT[k][1]/part),rest=tipoDia(d)==='des';
   const usados=new Set([1,2,3].map(n=>menu(shift(d,-n))[k]?.id).concat(Object.entries(m).filter(([s])=>s!==k).map(([,x])=>x.id)));
-  return FOODS().filter(x=>x.fase===g.fase&&x.cat===k&&!usados.has(x.id)).map(x=>{let best;
+  return FOODS().filter(x=>x.fase===g.fase&&x.cat===k&&(solo?solo.includes(x.id):!usados.has(x.id))).map(x=>{let best;
     for(const q of[1,.75,1.25,1.5]){const v=Math.abs(q*x.kcal-K)/K+Math.max(0,P-q*x.p)/P+Math.max(0,q*x.p-P)/P*.6+Math.abs(q-1)*.15;if(!best||v<best.v)best={q,v}}
     const carb=x.c*4/(x.kcal||1);return{id:x.id,q:best.q,v:best.v+(rest?carb*.5:k==='des'&&tipoDia(d)==='ent'?-carb*.5:0)}}).sort((a,b)=>a.v-b.v)}
 function generar(d){const g=goal(d);if(!g.kcal||!g.fase)return;const m={},pre=preEntreno(d);if(pre)m.pre={id:pre.id,q:1};
@@ -91,7 +91,10 @@ function generar(d){const g=goal(d);if(!g.kcal||!g.fase)return;const m={},pre=pr
   for(const k of Object.keys(SLOT).filter(k=>k!=='pre'&&!m[k])){const ayer=menu(shift(d,-1))[k],x=ayer&&raw.food[ayer.id];
     // cocinar una vez para varios días: se repite mientras queden raciones y aguante en la nevera
     if((k==='alm'||k==='cen')&&x&&x.fase===g.fase&&seguidos(d,k,ayer.id)<Math.min(Math.floor(x.n||1),dura(x))){m[k]={id:ayer.id,q:ayer.q};continue}
-    const c=candidatos(d,k,m)[0];if(c)m[k]={id:c.id,q:c.q}}
+    // entre semana, dos platos de comida y dos de cena como mucho: menos compra y menos cocina
+    let solo;if((k==='alm'||k==='cen')&&wd(d)<5){const ya=[...new Set(Array.from({length:wd(d)},(_,i)=>menu(shift(d,i-wd(d)))[k]?.id).filter(id=>raw.food[id]?.fase===g.fase))];
+      if(ya.length>=2){const otros=Object.entries(m).map(([,e])=>e.id),libres=ya.filter(id=>id!==ayer?.id&&!otros.includes(id));solo=libres.length?libres:ya}}
+    const c=candidatos(d,k,m,solo)[0];if(c)m[k]={id:c.id,q:c.q}}
   put('state','menu-'+d,{m})}
 const asegurar=d=>{for(let f=today();f<=d;f=shift(f,1))if(!raw.state['menu-'+f])generar(f)};
 const nombreDia=d=>d===today()?'Hoy':d===shift(today(),1)?'Mañana':new Date(d+'T12:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric'});
@@ -142,8 +145,17 @@ function cambio(){const F=S.f,e=menu(F.d)[F.k],x=e&&raw.food[e.id],n=F.k==='pre'
 
 // ---------- lista de la compra
 const tabs=c=>`<div class="opt" style="margin:0 0 8px" role="group" aria-label="Apartado de comida">${[['dia','Día','cgodia'],['plan','Plan','cgoplan'],['shop','Compra','cgoshop']].map(([k,n,a])=>`<button data-a="${a}" aria-pressed="${k===c}">${n}</button>`).join('')}</div>`;
-const RANGO={'3':'3 días',lv:'Hasta el viernes','7':'7 días'};
-function fechas(r){const L=[];if(r==='lv'){for(let n=1;n<=7;n++){const d=shift(today(),n),w=wd(d);if(w<5)L.push(d);if(L.length&&w>=4)break}}else for(let n=1;n<=+r;n++)L.push(shift(today(),n));return L}
+const DIAS={4:'Viernes',5:'Sábado',6:'Domingo'},diaCompra=()=>raw.state.compra?.dia??5;
+// lunes de la semana que toca: desde tu día de compra ya es la siguiente
+const lunes=()=>{const t=today(),w=wd(t),l=shift(t,-w);return w>=diaCompra()?shift(l,7):l};
+const fechas=()=>Array.from({length:5},(_,i)=>shift(lunes(),i));
+// lo marcado y las raciones valen para una semana; lo que añadiste y no compraste se queda
+function cs(){const c=raw.state.compra||{},sem=lunes();if(c.sem===sem)return{ok:[],extra:[],...c};
+  return{dia:c.dia,sem,ok:[],rac:{},extra:(c.extra||[]).filter(n=>!(c.ok||[]).includes('+'+n))}}
+// parte de un plato que se cocina en jueves o viernes: su carne y pescado hay que congelarlos
+function tarde(id,x){let quedan=0,cocinado='',total=0,t=0;for(const d of fechas())for(const e of Object.values(menu(d))){if(e.id!==id)continue;
+    if(quedan<e.q-.26||d>shift(cocinado||d,dura(x))){quedan=x.n||1;cocinado=d}quedan-=e.q;total+=e.q;if(wd(cocinado)>=3)t+=e.q}
+  return total?t/total:0}
 // Junta nombres que son el mismo producto en la tienda.
 function producto(n){let s=n.toLowerCase().replace(/\([^)]*\)/g,' ').split(/,| \+ /)[0];
   s=s.replace(/\s+(en (dados|tiras|rodajas|láminas|medias lunas|trozos|filetes|medallones|lonchas|taco|\d)|sin (piel|espinas|hueso|cáscara|parte)|limpi[oa]s?|pelad[oa]s?|crud[oa]s?|escurrid[oa]s?|para |muy |y escurrid|ya |medianas?|pequeñ[oa]s?|de 1|obtenida|refrigerado|ajustar|según|seg[uú]n).*$/,'').replace(/\s+/g,' ').trim();
@@ -155,18 +167,19 @@ const PASILLO=[['Especias y salsas',/aceite|salsa|mostaza|vinagre|sal$|miel|caca
   ['Lácteos y huevos',/leche(?! de coco)|yogur|skyr|queso|mozzarella|parmesano|kéfir|huevo|claras|whey/],
   ['Fruta y verdura',/plátano|manzana|pera|fresa|frambuesa|arándano|frutos rojos|naranja|mandarina|limón|lima|kiwi|mango|piña|melón|sandía|melocotón|higos|cereza|ciruela|papaya|tomate|cebolla|zanahoria|pimiento|calabac|calabaza|berenjena|espinaca|lechuga|pepino|patata|boniato|judías|espárrago|apio|ajo|hinojo|hojas|rabanito|aguacate|brotes|maíz dulce|perejil|eneldo/]];
 const pasillo=n=>/tomate (triturado|troceado|seco)/.test(n)?'Despensa':PASILLO.find(([,r])=>r.test(n))?.[0]||'Despensa';
-function compra(r){const usos={};for(const d of fechas(r))for(const e of Object.values(menu(d)))if(raw.food[e.id])usos[e.id]=(usos[e.id]||0)+e.q;
-  const G={},otros=new Set(),platos=[],mias=raw.state.compra?.rac||{};
+function compra(){const usos={},frio={};for(const d of fechas())for(const e of Object.values(menu(d)))if(raw.food[e.id])usos[e.id]=(usos[e.id]||0)+e.q;
+  const G={},otros=new Set(),platos=[],mias=cs().rac||{};
   for(const id of new Set([...Object.keys(usos),...Object.keys(mias)])){const x=raw.food[id];if(!x)continue;
     const rac=x.n||1,t=usos[id]||0,plan=t?(rac>1?Math.max(1,Math.ceil(t/rac-.26))*rac:t):0,n=mias[id]??plan,veces=n/rac;
-    platos.push({id,name:x.name,n,rac,cambiado:id in mias});if(!veces)continue;
+    platos.push({id,name:x.name,n,rac,cambiado:id in mias});if(!veces)continue;const parte=tarde(id,x);
     const L=x.txt||(x.ing||[]).map(i=>`${i.g} g de ${i.name}`);if(!L.length){otros.add('ingredientes de '+x.name);continue}
     for(const l of L){if(/^(\d+\. |Clave:|Conservación:|Para variar:)/.test(l))continue;
       const m=l.match(/^(\d+(?:[.,]\d+)?)\s*(g|ml)\b\s*(?:de )?(.+)$/i);
-      if(m){const n=producto(m[3]);if(!n)continue;const k=n+'|'+m[2].toLowerCase();G[k]=(G[k]||0)+parseFloat(m[1].replace(',','.'))*veces}
+      if(m){const n=producto(m[3]);if(!n)continue;const k=n+'|'+m[2].toLowerCase();const q=parseFloat(m[1].replace(',','.'))*veces;G[k]=(G[k]||0)+q;frio[k]=(frio[k]||0)+q*parte}
       else for(let p of l.split(/[;,]| y /)){p=p.toLowerCase().replace(/al gusto|opcional|^\s*[\d\/.,-]+\s*(g |ml )?(de )?(dientes?|hojas?|pizcas?|cucharaditas?|ramas?|tiras?|cabeza)?( de)?/g,'').trim();if(p&&!/\bagua\b|^hielo/.test(p))otros.add(p)}}}
-  const items=Object.entries(G).map(([k,v])=>{const[n,u]=k.split('|'),c=Math.ceil(v/5)*5;return{key:k,n:n[0].toUpperCase()+n.slice(1),q:c>=1000?`${kg(Math.round(c/100)/10)} ${u==='g'?'kg':'l'}`:`${c} ${u}`,p:pasillo(n)}});
-  for(const n of raw.state.compra?.extra||[])items.push({key:'+'+n,n,q:'',p:'Añadido por ti',mio:true});
+  const items=Object.entries(G).map(([k,v])=>{const[n,u]=k.split('|'),c=Math.ceil(v/5)*5;const P=pasillo(n),f=P==='Carne y pescado'&&!/fiambre|jam[oó]n|cocid|lata|conserva|ahumad|al natural|surimi/.test(n)?Math.min(c,Math.ceil((frio[k]||0)/5)*5):0;
+    return{key:k,n:n[0].toUpperCase()+n.slice(1),q:c>=1000?`${kg(Math.round(c/100)/10)} ${u==='g'?'kg':'l'}`:`${c} ${u}`,p:P,hielo:f?`Congela ${f} ${u} para jueves o viernes`:''}});
+  for(const n of cs().extra)items.push({key:'+'+n,n,q:'',p:'Añadido por ti',mio:true});
   const orden=['Fruta y verdura','Carne y pescado','Lácteos y huevos','Despensa','Especias y salsas','Añadido por ti'];
   items.sort((a,b)=>orden.indexOf(a.p)-orden.indexOf(b.p)||a.n.localeCompare(b.n,'es'));
   return{items,otros:[...otros].sort(),platos:platos.sort((a,b)=>a.name.localeCompare(b.name,'es'))}}
@@ -176,27 +189,27 @@ function raciones(C){const boton=`<p><button data-a="cracver" aria-pressed="${!!
   return boton+`<div class="card">${C.platos.map(x=>`<div style="margin-bottom:14px"><p style="margin:0 0 6px">${esc(x.name)}${x.rac>1?` <span class="dim">(la receta da ${kg(x.rac)})</span>`:''}</p><div class="step"><button data-a="crmenos" data-v="${esc(x.id)}" aria-label="Menos raciones de ${esc(x.name)}">−</button><output>${kg(x.n)} ${x.n===1?'ración':'raciones'}</output><button data-a="crmas" data-v="${esc(x.id)}" aria-label="Más raciones de ${esc(x.name)}">+</button></div></div>`).join('')}
   <label for="c-rq">Añadir otro plato para tuppers</label><input id="c-rq" data-crq autocomplete="off" value="${esc(S.f.rq||'')}"><div id="crres">${hallados()}</div>
   ${C.platos.some(x=>x.cambiado)?'<p><button data-a="crplan">Volver a las del plan</button></p>':''}<p class="dim">Si haces más raciones que las de la receta, puede que no quepan en el vaso: cocina en varias tandas.</p></div>`}
-const setRac=(id,f)=>{const x=compra(S.f.r).platos.find(p=>p.id===id);if(x)setCompra({rac:{...raw.state.compra?.rac,[id]:Math.max(0,f(x.n))}})};
-function listaCompra(){const r=S.f.r,h=tabs('shop')+'<h1>Compra</h1>',g=nutri();
-  let m=`<div class="chips" role="group" aria-label="Para cuántos días">${Object.entries(RANGO).map(([k,n])=>`<button data-a="crango" data-v="${k}" aria-pressed="${r===k}">${n}</button>`).join('')}</div>`;
+const setRac=(id,f)=>{const x=compra().platos.find(p=>p.id===id);if(x)setCompra({rac:{...cs().rac,[id]:Math.max(0,f(x.n))}})};
+function listaCompra(){const h=tabs('shop')+'<h1>Compra</h1>',g=nutri();
+  let m=`<div class="chips" role="group" aria-label="Día de compra"><span class="dim">Compro el</span>${Object.entries(DIAS).map(([k,n])=>`<button data-a="cdia" data-v="${k}" aria-pressed="${diaCompra()===+k}">${n}</button>`).join('')}</div>`;
   if(!g.kcal||!g.fase||!FOODS().some(x=>x.fase))return[h,m+'<div class="note"><p>Para hacer la lista, importa tu recetario y guarda una fase en tus objetivos.</p><button data-a="cgogoal">Elegir objetivos</button></div>'];
-  const F=fechas(r),C=compra(r),ok=new Set(raw.state.compra?.ok||[]),faltan=C.items.filter(x=>!ok.has(x.key)).length;
-  m+=`<p class="dim">Para las comidas del ${fd(F[0])} al ${fd(F.at(-1))}. Te faltan ${faltan} de ${C.items.length} productos. Toca lo que ya tengas.</p>`+raciones(C);
+  const F=fechas(),C=compra(),ok=new Set(cs().ok),faltan=C.items.filter(x=>!ok.has(x.key)).length;
+  m+=`<p class="dim">Semana del ${fd(F[0])} al ${fd(F.at(-1))}. Te faltan ${faltan} de ${C.items.length} productos. Toca lo que ya tengas.</p>`+raciones(C);
   let p='';C.items.forEach((x,i)=>{if(x.p!==p){m+=`${p?'</div>':''}<h2>${x.p}</h2><div class="list">`;p=x.p}
-    m+=`<button class="it ex" style="grid-template-columns:34px minmax(0,1fr) auto" data-a="ctick" data-v="${i}" aria-pressed="false"><span class="dot ${ok.has(x.key)?'on':''}" style="grid-row:auto" aria-label="${ok.has(x.key)?'Comprado':'Pendiente'}">${ok.has(x.key)?'✓':''}</span><b>${esc(x.n)}</b><span class="r">${x.q}</span></button>`});
+    m+=`<button class="it ex" style="grid-template-columns:34px minmax(0,1fr) auto" data-a="ctick" data-v="${i}" aria-pressed="false"><span class="dot ${ok.has(x.key)?'on':''}" style="grid-row:auto" aria-label="${ok.has(x.key)?'Comprado':'Pendiente'}">${ok.has(x.key)?'✓':''}</span><b>${esc(x.n)}</b><span class="r">${x.q}</span>${x.hielo?`<span style="grid-column:2/-1">❄ ${x.hielo}</span>`:''}</button>`});
   if(p)m+='</div>';
   if(C.otros.length)m+=`<h2>Revisa que tienes</h2><div class="card"><p>${esc(C.otros.join(', '))}.</p></div>`;
   m+=`<div class="card"><label for="c-extra" style="margin-top:0">Añadir otra cosa</label><input id="c-extra" data-cf="extra" autocomplete="off" value=""><p><button data-a="cextra">Añadir a la lista</button></p></div>
-  <button class="go" data-a="cshare">Compartir la lista</button><div class="row" style="margin-top:8px"><button data-a="cclean">Desmarcar todo</button>${raw.state.compra?.extra?.length?'<button data-a="cnoextra">Quitar lo que añadí</button>':''}</div>`;
+  <button class="go" data-a="cshare">Compartir la lista</button><p><button data-a="crehacer" style="width:100%">${S.f.seguro?'¿Seguro? Cambia los platos':'Rehacer los platos de esta semana'}</button></p><div class="row" style="margin-top:8px"><button data-a="cclean">Desmarcar todo</button>${cs().extra.length?'<button data-a="cnoextra">Quitar lo que añadí</button>':''}</div>`;
   return[h,m]}
-const setCompra=o=>put('state','compra',{ok:[],extra:[],...raw.state.compra,...o});
+const setCompra=o=>put('state','compra',{...cs(),...o});
 
 // ---------- ficha de receta
 // raciones a cocinar: las mismas que en la compra si las cambiaste allí
-const cocina=x=>S.f.coc??raw.state.compra?.rac?.[x.id]??x.n??1;
+const cocina=x=>S.f.coc??cs().rac?.[x.id]??x.n??1;
 function setCocina(paso){const x=findFood(S.f.id),a=cocina(x),n=Math.max(1,paso>0?Math.floor(a)+1:Math.ceil(a)-1);S.f.coc=n;
-  if(!raw.food[x.id])return;const enCompra=x.id in(raw.state.compra?.rac||{})||fechas('7').some(d=>Object.values(menu(d)).some(e=>e.id===x.id));
-  if(enCompra)setCompra({rac:{...raw.state.compra?.rac,[x.id]:n}})}
+  if(!raw.food[x.id])return;const enCompra=x.id in(cs().rac||{})||fechas().some(d=>Object.values(menu(d)).some(e=>e.id===x.id));
+  if(enCompra)setCompra({rac:{...cs().rac,[x.id]:n}})}
 // cambia las cantidades en g y ml; el agua, los tiempos y las velocidades no
 function escalar(t,f,ing){if(f===1)return t;const num=v=>{const n=parseFloat(v.replace(',','.'))*f;return kg(n>=10?Math.round(n):Math.round(n*10)/10)};
   t=t.replace(/(\d+(?:[.,]\d+)?)(\s*(?:g|ml)\b)(?!\s*(?:de )?agua)/g,(m,v,u)=>num(v)+u);
@@ -316,14 +329,15 @@ const A={
  cracver(){S.f.ver=!S.f.ver},
  ccocmas(){setCocina(1)},ccocmenos(){setCocina(-1)},
  crmas(v){setRac(v,n=>Math.floor(n)+1)},crmenos(v){setRac(v,n=>Math.ceil(n)-1)},
- cradd(v){const x=raw.food[v];S.f.rq='';setRac(v,n=>n+(x.n||1));if(!raw.state.compra?.rac?.[v])setCompra({rac:{...raw.state.compra?.rac,[v]:x.n||1}})},
+ cradd(v){const x=raw.food[v];S.f.rq='';setRac(v,n=>n+(x.n||1));if(!cs().rac?.[v])setCompra({rac:{...cs().rac,[v]:x.n||1}})},
  crplan(){setCompra({rac:{}})},
- cgoshop(){const r=S.f?.r||'7';fechas('7').forEach(asegurar);go({v:'shop',r})},
- crango(v){S.f.r=v;fechas(v).forEach(asegurar)},
- ctick(v){const k=compra(S.f.r).items[+v].key,ok=new Set(raw.state.compra?.ok||[]);ok.has(k)?ok.delete(k):ok.add(k);setCompra({ok:[...ok]})},
- cextra(){const n=document.getElementById('c-extra').value.trim();if(n)setCompra({extra:[...new Set([...(raw.state.compra?.extra||[]),n])]})},
+ cgoshop(){fechas().forEach(asegurar);go({v:'shop'})},
+ crehacer(){if(!S.f.seguro)return S.f.seguro=true;S.f.seguro=false;const F=fechas().filter(d=>d>=today());F.forEach(d=>put('state','menu-'+d,null));F.forEach(d=>{asegurar(shift(d,-1));generar(d)});setCompra({rac:{}});toast('✓ Semana rehecha')},
+ cdia(v){setCompra({dia:+v});fechas().forEach(asegurar)},
+ ctick(v){const k=compra().items[+v].key,ok=new Set(cs().ok);ok.has(k)?ok.delete(k):ok.add(k);setCompra({ok:[...ok]})},
+ cextra(){const n=document.getElementById('c-extra').value.trim();if(n)setCompra({extra:[...new Set([...cs().extra,n])]})},
  cclean(){setCompra({ok:[]})},cnoextra(){setCompra({extra:[]})},
- cshare(){const C=compra(S.f.r),ok=new Set(raw.state.compra?.ok||[]),t='Compra:\n'+C.items.filter(x=>!ok.has(x.key)).map(x=>`- ${x.n} ${x.q}`.trim()).join('\n');
+ cshare(){const C=compra(),ok=new Set(cs().ok),t='Compra:\n'+C.items.filter(x=>!ok.has(x.key)).map(x=>`- ${x.n} ${x.q}`.trim()+(x.hielo?` (${x.hielo.toLowerCase()})`:'')).join('\n');
    (navigator.share?navigator.share({text:t}):navigator.clipboard.writeText(t).then(()=>toast('✓ Lista copiada'))).catch(()=>{})},
  cgoplan(){const d=shift(today(),1);asegurar(d);go({v:'plan',d})},
  cpday(v){asegurar(v);S.f.d=v},
