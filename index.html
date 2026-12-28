@@ -441,6 +441,19 @@ function aviso(L){const t=today();for(const z of ZONAS()){const v=dolorDe(z,t);i
   const st=stuck();if(st)return`<div class="note"><p><b>${st} ejercicios atascados a la vez.</b> Una semana ligera puede ayudar.</p><button data-a="dl1">Empezar 7 días de descarga</button></div>`;
   const[i0,f0]=semanaInforme();if(!S.wi&&(wd(t)===6||wd(t)===0)&&SES().some(x=>x.date>=i0&&x.date<=f0))return`<div class="note row sp"><span><b>Informe semanal listo.</b></span><button data-a="informe">Ver</button></div>`;
   return avisoCopia()}
+// ---------- cómo llegas hoy: VFC, sueño, Body Battery y pulso del reloj. Umbrales propios, orientativos
+function llegada(){const t=today(),x=raw.state['reloj-'+t]||{},su=raw.state['salud-'+t]?.sueno,P=[...Array(14)].map((_,i)=>raw.state['reloj-'+addDays(t,-i-1)]?.pulso).filter(Boolean),base=P.length>=5?sum(P)/P.length:null;
+  if(!x.vfc&&!x.nota&&!x.bateria)return null;
+  const mal=[];let p=0;const ko=(n,txt)=>{p+=n;mal.push(txt)};
+  const vBaja=x.vfcEstado==='LOW'||x.vfcEstado==='POOR';if(vBaja)ko(2,'VFC baja');else if(x.vfcEstado==='UNBALANCED'||(x.vfc&&x.vfcMin&&x.vfc<x.vfcMin))ko(1,'VFC fuera de tu rango');
+  if((x.nota&&x.nota<50)||(su&&su<5))ko(2,'has dormido muy mal');else if((x.nota&&x.nota<65)||(su&&su<6))ko(1,'has dormido poco');
+  if(x.bateria&&x.bateria<30)ko(2,'Body Battery muy baja');else if(x.bateria&&x.bateria<50)ko(1,'Body Battery baja');
+  if(x.pulso&&base&&x.pulso>=base+5)ko(1,'pulso en reposo alto');
+  return{x,su,nivel:p>=3?'suave':p?'normal':'aprieta',mal}}
+function relojCard(){const g=llegada();if(!g)return GH?'<p class="dim">Sin datos de hoy del reloj. Sincroniza Garmin Connect; llegan en la siguiente pasada.</p>':'';
+  const{x,su,nivel,mal}=g,[tit,col,txt]={aprieta:['Hoy puedes apretar','#4ccb4a','Busca la repetición extra y, si la técnica aguanta, deja solo 1 sin hacer.'],normal:['Hoy, normal','#ff8c1a','Cumple el plan sin buscar marcas y deja 2 repeticiones sin hacer.'],suave:['Hoy, suave','#ef3b2c','Repite el peso sin subirlo, haz una serie menos y deja 3 repeticiones sin hacer.']}[nivel];
+  const d=[x.nota&&['sueño',x.nota+'/100'],su&&['horas',kg(su)],x.vfc&&['VFC',x.vfc+' ms'],x.bateria&&['Body Battery',x.bateria],x.pulso&&['pulso reposo',x.pulso]].filter(Boolean);
+  return`<div class="card" style="border-left:5px solid ${col}"><h3>${tit}</h3><p>${mal.length?`${mal.join(', ').replace(/^./,c=>c.toUpperCase())}. `:''}${txt}</p><p class="dim">${d.map(([n,v])=>`${n} ${v}`).join(' · ')}</p><p class="dim" style="margin-bottom:0">Orientativo. Si hay dolor, manda el dolor.</p></div>`}
 function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=EXS(S.day);
   if(S.check)return chequeo();
   if(L.some(e=>e.id===S.act))return ficha(actual(S.act));S.act=null;
@@ -451,7 +464,7 @@ function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=EXS(S.
   m+=`<div class="chips" role="group" aria-label="Sesión">${D.filter(d=>!P||!d.off||d.extra||d.id===S.day).map(d=>`<button data-a="day" data-v="${esc(d.id)}" aria-pressed="${d.id===S.day}">${esc(d.name)}</button>`).join('')}</div>`;
   m+=`<div class="hero grande"><h2>${esc(raw.days[S.day]?.name.replace(/ \(.*\)$/,''))}</h2><p>${!L.length?'Sin ejercicios. Añádelos en Rutina.':C_?.fin?'✓ Sesión guardada':n===L.length?'Entreno completo':n?`${n} de ${L.length} ejercicios`:`${L.length} ejercicios · ${series} series · unos ${min} min`}</p><div class="bar"><i style="width:${L.length?n/L.length*100:0}%"></i></div>${sem}${n<L.length&&!C_?.fin?`<button class="go" data-a="start">${C_||pendientes(L).length?'Continuar sesión':'Empezar sesión'}</button>`:''}${!C_?.fin&&(C_||pendientes(L).length)?`<button class="${n<L.length?'sec':'go'}" data-a="fin">Terminar y guardar sesión</button>`:''}</div>`;
   if(C_&&(C_.fin||n===L.length))m+=`<h2>Resumen de la sesión</h2>${resumen(C_)}`;
-  if(hoy_&&!C_?.fin)m+=aviso(L);
+  if(hoy_&&!C_?.fin)m+=relojCard()+aviso(L);
   if(L.length)m+=`<div class="list">${L.map(e=>{const s=guardado(e.id),p=s?null:rx(e);return`<button class="it ex" data-a="act" data-v="${esc(e.id)}"><span class="dot ${s?'on':''}" aria-label="${s?'Guardado':'Pendiente'}">${s?'✓':''}</span><b>${esc(s?s.name:e.name)}</b><span class="r">${s?W(s.w,e.kind):p.w==null?'—':W(p.w,e.kind)}</span><span>${s?(s.ws?detalle(s,e.kind):reps(s.reps)):reps(p.t)}</span><span></span></button>`}).join('')}</div>`;
   if(hoy_)m+=`<p class="row sp"><button class="link" data-a="check">Dolor y sueño</button></p>`+(P?.notas?`<details class="card"><summary>Notas del plan</summary>${P.notas.map(t=>`<p class="dim">${esc(t)}</p>`).join('')}</details>`:'');
   return[h,m]}
@@ -564,7 +577,9 @@ async function recuperar(){try{const sha=await shaRemota();if(!sha)return toast(
 // sueño y pasos que deja el proceso diario; lo que hayas apuntado a mano manda
 async function garmin(){if(!GH)return;try{const x=await gh('/contents/garmin.json',{},'application/vnd.github.raw+json');if(!x.ok)return;let hay=false;
     for(const[d,v]of Object.entries(await x.json())){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const a=raw.state['salud-'+d]||{},n={...a};
-      for(const k of['sueno','pasos'])if(!a[k]&&Number(v[k])>0)n[k]=Number(v[k]);if(n.sueno!==a.sueno||n.pasos!==a.pasos){put('state','salud-'+d,n);hay=true}}
+      for(const k of['sueno','pasos'])if(!a[k]&&Number(v[k])>0)n[k]=Number(v[k]);if(n.sueno!==a.sueno||n.pasos!==a.pasos){put('state','salud-'+d,n);hay=true}
+      const q={};for(const k of['vfc','vfcMin','bateria','pulso','nota'])if(Number(v[k])>0)q[k]=Number(v[k]);if(typeof v.vfcEstado==='string')q.vfcEstado=v.vfcEstado;
+      if(Object.keys(q).length&&JSON.stringify(q)!==JSON.stringify(raw.state['reloj-'+d])){put('state','reloj-'+d,q);hay=true}}
     GH.garmin=today();ghSave();if(hay)soft()}catch{}}
 async function conectar(){const repo=$('gh-repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token=$('gh-token').value.trim();
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){ghErr='Escribe usuario/repositorio y la clave.';return render()}ghErr='';GH={repo,token};
