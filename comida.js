@@ -8,7 +8,10 @@ const r0=v=>Math.round(v),r1=v=>Math.round(v*10)/10,N=v=>num(v)??0;
 const shift=(d,n)=>{const t=new Date(d+'T12:00');t.setDate(t.getDate()+n);return iso(t)};
 const date=()=>S.cd||today(),nutri=()=>raw.state.nutri||{};
 const FOODS=()=>Object.entries(raw.food).map(([id,x])=>({id,...x}));
-const findFood=id=>raw.food[id]?{id,...raw.food[id]}:FRESCOS.find(x=>x.id===id);
+// productos de Mercadona (Open Food Facts, licencia ODbL), los más escaneados primero
+let MERCA=[];
+fetch('mercadona.json').then(r=>r.json()).then(L=>{MERCA=L.map(([code,name,ug,kcal,p,c,f])=>({id:'merca'+code,name:name+' (Mercadona)',ug,unit:'g',kcal,p,c,f,src:'usda',merca:true}))}).catch(()=>{});
+const findFood=id=>raw.food[id]?{id,...raw.food[id]}:FRESCOS.find(x=>x.id===id)||MERCA.find(x=>x.id===id);
 const per=(x,q)=>{const k=x.unit==='g'?q/100:q,o={};for(const c of COLS)o[c]=r1((x[c]||0)*k);return o};
 const amount=(q,u)=>u==='g'?`${kg(q)} g`:q===1?'1 ración':`${kg(q)} raciones`;
 const logs=d=>Object.entries(raw.log).map(([id,x])=>({id,...x})).filter(x=>x.date===d).sort((a,b)=>a.ts-b.ts);
@@ -101,9 +104,9 @@ const palabras=t=>llano(t).replace(/[^a-z0-9ñ% ]/g,' ').split(/\s+/).filter(w=>
 const RELLENO=new Set(palabras('plancha horno asado crudo natural fresco poco pequeño mediano grande maduro entero hervido cocido cocinado escurrido lata virgen extra blanco rojo verde'));
 function buscar(nombre){const w=palabras(nombre),W=new Set(w);if(!w.length)return null;let mejor=null;
   const elegidoAntes=raw.state.alias?.[w.join(' ')];if(elegidoAntes&&findFood(elegidoAntes))return findFood(elegidoAntes);
-  for(const x of[...FOODS(),...FRESCOS]){for(const n of[x.name.replace(/\(.*?\)/g,''),x.name,...(x.al||[])]){const a=palabras(n);if(!a.length||!a.every(t=>W.has(t)))continue;
+  for(const x of[...FOODS(),...FRESCOS,...MERCA]){for(const n of[x.name.replace(/\(.*?\)/g,''),x.name,...(x.al||[])]){const a=palabras(n);if(!a.length||!a.every(t=>W.has(t)))continue;
       const sobran=w.filter(t=>!a.includes(t));if(sobran.length&&(x.unit!=='g'||!sobran.every(t=>RELLENO.has(t))))continue;
-      const v=a.length*10-sobran.length+(x.src==='usda'?0:1);if(!mejor||v>mejor.v)mejor={x,v}}}
+      const v=a.length*10-sobran.length+(x.merca?-2:x.src==='usda'?0:1);if(!mejor||v>mejor.v)mejor={x,v}}}
   return mejor?.x||null}
 const CIFRA={un:1,una:1,uno:1,medio:.5,media:.5,dos:2,tres:3,cuatro:4,cinco:5,seis:6};
 const MEDIDA=[[/^(kg|kilos?)$/,1000],[/^(g|gr|grs|gramos?)$/,1],[/^ml$/,1],[/^cl$/,10],[/^(l|litros?)$/,1000],[/^(cucharadas?|cdas?)$/,15],[/^(cucharaditas?|cdtas?)$/,5],[/^lonchas?$/,20],[/^(rebanadas?|rodajas?)$/,35],[/^vasos?$/,250],[/^tazas?$/,240],[/^(cacitos?|scoops?|cazos?)$/,30],[/^puñados?$/,30],[/^(latas?|unidad|unidades|piezas?|raciones|racion|ración)$/,0]];
@@ -122,7 +125,7 @@ function leer(texto){return String(texto||'').toLowerCase().split(/\n|;|\+|,(?!\
   return{t,x,g:Math.round(g),supuesto:cant==null}})}
 const linea=a=>a.x.unit==='g'?per(a.x,a.g):per(a.x,a.q);
 function parecidos(nombre){const w=palabras(nombre).filter(t=>t.length>2);if(!w.length)return[];
-  return[...FOODS(),...FRESCOS].map(x=>{const a=palabras([x.name,...(x.al||[])].join(' '));return{x,v:w.filter(t=>a.some(p=>p===t||(t.length>5&&p.startsWith(t.slice(0,6))))).length}}).filter(o=>o.v).sort((a,b)=>b.v-a.v||a.x.name.length-b.x.name.length).slice(0,3).map(o=>o.x)}
+  return[...FOODS(),...FRESCOS,...MERCA].map(x=>{const a=palabras([x.name,...(x.al||[])].join(' '));return{x,v:w.filter(t=>a.some(p=>p===t||(t.length>5&&p.startsWith(t.slice(0,6))))).length}}).filter(o=>o.v).sort((a,b)=>b.v-a.v||!!a.x.merca-!!b.x.merca||(a.x.merca?0:a.x.name.length-b.x.name.length)).slice(0,5).map(o=>o.x)}
 function entendido(){const L=leer(S.f.d.txt);if(!L.length)return'';const T=total(L.filter(a=>a.x).map(linea));
   return`<div class="list">${L.map(a=>a.x?`<div class="it"><b>${esc(a.x.name)}</b><span class="r">${r0(linea(a).kcal)} kcal</span><span>${a.x.unit==='g'?`${kg(a.g)} g`:amount(a.q,'r')}${a.supuesto?' (cantidad supuesta)':''} · ${r0(linea(a).p)} g de proteína</span></div>`:`<div class="it"><b>No conozco «${esc(a.nombre)}»</b><button class="link" data-a="cnuevo" data-v="${esc(a.nombre)}">Crearlo</button><span>No cuenta todavía. ${parecidos(a.nombre).length?'Toca si es uno de estos:':'Créalo con su etiqueta.'}</span></div>${parecidos(a.nombre).map(x=>`<button class="it" data-a="calias" data-v="${esc(x.id)}|${esc(a.nombre)}"><b>${esc(x.name)}</b><span class="r">Es este</span></button>`).join('')}`).join('')}</div><p><b>Total: ${r0(T.kcal)} kcal · ${r0(T.p)} g de proteína</b><br><span class="dim">Hidratos ${r0(T.c)} g · Grasa ${r0(T.f)} g</span></p>`}
 function escribir(){const d=S.f.d;return[back('Volver')+'<h1>Escribe lo que has comido</h1>',`<div class="card"><label for="c-txt" style="margin-top:0">Alimentos y cantidades</label><textarea id="c-txt" data-ctxt rows="4" style="width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px" placeholder="200 g de pollo, 150 g de arroz cocido, 1 cucharada de aceite, 1 plátano">${esc(d.txt)}</textarea><p class="dim">Separa con comas. Si pesas arroz o pasta ya hechos, pon «cocido».</p></div>
@@ -319,7 +322,7 @@ function receta(){const x=findFood(S.f.id),q=S.f.qty,o=per(x,q),txt=x.txt||(x.in
 
 // ---------- añadir
 function matches(){const F=S.f,norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=norm(F.q||'').split(/\s+/).filter(Boolean);
-  return[...FOODS(),...FRESCOS].filter(x=>q.every(w=>norm(x.name).includes(w))&&(!F.cat||x.cat===F.cat)).sort((a,b)=>(b.used||0)-(a.used||0)||(a.src==='usda')-(b.src==='usda')||a.name.localeCompare(b.name,'es'))}
+  return[...FOODS(),...FRESCOS,...(q.length?MERCA:[])].filter(x=>q.every(w=>norm(x.name).includes(w))&&(!F.cat||x.cat===F.cat)).sort((a,b)=>(b.used||0)-(a.used||0)||(a.src==='usda')-(b.src==='usda')||a.name.localeCompare(b.name,'es'))}
 function results(){const L=matches().filter(x=>!S.f.edit||raw.food[x.id]),q=S.f.qty;return L.length?`<div class="list">${L.slice(0,40).map(x=>{const g=x.unit==='g',o=per(x,g?100:q);return`<button class="it" data-a="${g?'cgoprod':S.f.edit?'cgodish':x.txt?'cgorec':'cpick'}" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span class="r">${r0(o.kcal)} kcal</span><span>${r0(o.p)} g de proteína ${g?'por 100 g':''}</span></button>`}).join('')}</div>${L.length>40?`<p class="dim">Hay ${L.length-40} más: escribe para afinar.</p>`:''}`:'<p class="dim">No hay ninguno con ese nombre.</p>'}
 function add(){const F=S.f,rec=FOODS().some(x=>x.src==='recetario');
   return[back()+'<h1>Añadir</h1>',`<button class="go" data-a="cgotexto" style="margin-bottom:8px">Escribir lo que he comido</button><div class="opt" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:8px"><button data-a="cgoscan">Código de barras</button><button data-a="cgodish">Nuevo plato</button><button data-a="cgoquick">A mano</button></div>
@@ -329,7 +332,7 @@ function add(){const F=S.f,rec=FOODS().some(x=>x.src==='recetario');
   ${F.edit?'<p class="note">Toca un plato para cambiarlo o borrarlo.</p>':''}<div id="cres">${results()}</div>
   ${FOODS().length?`<button class="link" data-a="cedit">${F.edit?'Terminar de cambiar':'Cambiar o borrar mis platos'}</button>`:''}
   <p style="margin-top:16px"><label class="file">${rec?'Actualizar mi recetario':'Importar mi recetario'}<input type="file" id="cimp" accept=".json,application/json"></label></p>
-  <p class="dim" style="font-size:13px">Productos envasados: Open Food Facts (licencia ODbL). Alimentos frescos: USDA.</p>`]}
+  <p class="dim" style="font-size:13px">Productos envasados: Open Food Facts (licencia ODbL). Productos de Mercadona: Open Food Facts. Alimentos frescos: USDA.</p>`]}
 
 // ---------- producto (por 100 g)
 function prod(){const F=S.f,d=F.d,o=per({unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f)},N(d.g));
@@ -341,7 +344,7 @@ function prod(){const F=S.f,d=F.d,o=per({unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.
 // ---------- plato propio
 const dishTotals=d=>{if(!d.ing.length)return{kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f)};const n=N(d.n)||1,o={};for(const c of COLS)o[c]=r1(d.ing.reduce((s,i)=>s+i[c]*N(i.g)/100,0)/n);return o};
 const prevDish=()=>{const o=dishTotals(S.f.d);return`<b>Por ración: ${r0(o.kcal)} kcal · ${r0(o.p)} g de proteína</b>`};
-function ingList(){const q=(S.f.iq||'').trim().toLowerCase();if(!q)return'';return`<div class="list">${[...FOODS().filter(x=>x.unit==='g'),...FRESCOS].filter(x=>x.name.toLowerCase().includes(q)).slice(0,8).map(x=>`<button class="it" data-a="cing" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span class="r">Poner</span></button>`).join('')||'<p class="dim" style="padding:0 16px">No está. Escanéalo antes o rellena los datos por ración.</p>'}</div>`}
+function ingList(){const q=(S.f.iq||'').trim().toLowerCase();if(!q)return'';return`<div class="list">${[...FOODS().filter(x=>x.unit==='g'),...FRESCOS,...MERCA].filter(x=>x.name.toLowerCase().includes(q)).slice(0,8).map(x=>`<button class="it" data-a="cing" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span class="r">Poner</span></button>`).join('')||'<p class="dim" style="padding:0 16px">No está. Escanéalo antes o rellena los datos por ración.</p>'}</div>`}
 function dish(){const F=S.f,d=F.d;
   return[back('Volver')+`<h1>${F.id?'Cambiar plato':'Nuevo plato'}</h1>`,`<div class="card">${field('name','Nombre',d.name,'')}${field('n','Raciones que salen',d.n,'numeric')}<label>Momento</label><div class="row" role="group" aria-label="Momento">${Object.entries(CAT).map(([k,t])=>`<button data-a="cdcat" data-v="${k}" aria-pressed="${d.cat===k}">${t}</button>`).join('')}</div></div>
   <h2>Ingredientes del lote</h2><div class="card">${d.ing.map((x,i)=>`<div class="set" style="grid-template-columns:minmax(0,1fr) 90px auto"><span>${esc(x.name)}</span><input aria-label="Gramos de ${esc(x.name)}" data-cg="${i}" inputmode="decimal" value="${esc(x.g)}"><button class="link bad" data-a="cingdel" data-v="${i}">Quitar</button></div>`).join('')}
