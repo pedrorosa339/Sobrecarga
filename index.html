@@ -471,6 +471,7 @@ function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=EXS(S.
   const series=sum(L.map(e=>rx(e).t.length)),min=Math.round((sum(L.map(e=>rx(e).t.length*(restSecs(e)+45)))/60+8)/5)*5,
    w=P?Math.floor(days(P.from,today())/7)+1:0,sem=P&&hoy_?`<p class="dim"><b>${w<=4?`Semana ${w} de 4.`:'Plan de 4 semanas terminado.'}</b> ${esc(w<=4?P.semanas[Math.min(w,P.semanas.length)-1]:P.fin)}</p>`:'';
   let m=S.date?`<div class="note row sp"><span>Estás apuntando otro día.</span><button data-a="now">Volver a hoy</button></div>`:'';
+  if(!S.date&&revToca())m+=`<div class="note row sp"><span>Toca revisar el plan de 4 semanas.</span><button data-a="rvir">Revisar</button></div>`;
   m+=`<div class="chips" role="group" aria-label="Sesión">${D.filter(d=>!P||!d.off||d.extra||d.id===S.day).map(d=>`<button data-a="day" data-v="${esc(d.id)}" aria-pressed="${d.id===S.day}">${esc(d.name)}</button>`).join('')}</div>`;
   m+=`<div class="hero grande"><h2>${esc(raw.days[S.day]?.name.replace(/ \(.*\)$/,''))}</h2><p>${!L.length?'Sin ejercicios. Añádelos en Rutina.':C_?.fin?'✓ Sesión guardada':n===L.length?'Entreno completo':n?`${n} de ${L.length} ejercicios`:`${L.length} ejercicios · ${series} series · unos ${min} min`}</p><div class="bar"><i style="width:${L.length?n/L.length*100:0}%"></i></div>${sem}${n<L.length&&!C_?.fin?`<button class="go" data-a="start">${C_||pendientes(L).length?'Continuar sesión':'Empezar sesión'}</button>`:''}${!C_?.fin&&(C_||pendientes(L).length)?`<button class="${n<L.length?'sec':'go'}" data-a="fin">Terminar y guardar sesión</button>`:''}</div>`;
   if(C_&&(C_.fin||n===L.length))m+=`<h2>Resumen de la sesión</h2>${resumen(C_)}`;
@@ -589,7 +590,7 @@ async function recuperar(){try{const sha=await shaRemota();if(!sha)return toast(
   catch(c){toast(typeof c==='number'?falloGh(c):'No se ha podido recuperar.')}}
 // sueño y pasos que deja el proceso diario; lo que hayas apuntado a mano manda
 async function garmin(){if(!GH)return;
-  try{const x=await gh('/contents/reloj.json',{},'application/vnd.github.raw+json');if(x.ok&&delReloj(await x.json()))soft()}catch{}
+  try{const x=await gh('/contents/reloj.json',{},'application/vnd.github.raw+json');if(x.ok){const J=await x.json(),a=delReloj(J),b=delGasto(J);if(a||b)soft()}}catch{}
   try{const x=await gh('/contents/garmin.json',{},'application/vnd.github.raw+json');if(!x.ok)return;let hay=false;
     for(const[d,v]of Object.entries(await x.json())){if(!/^\d{4}-\d\d-\d\d$/.test(d))continue;const a=raw.state['salud-'+d]||{},n={...a};
       for(const k of['sueno','pasos'])if(!a[k]&&Number(v[k])>0)n[k]=Number(v[k]);if(n.sueno!==a.sueno||n.pasos!==a.pasos){put('state','salud-'+d,n);hay=true}
@@ -613,6 +614,7 @@ function delReloj(J){let hay=false;const pon=(c,i,d)=>{if(JSON.stringify(raw[c][
       e[ex.id]={name:ex.name,w,reps:L.map(y=>y.reps),...(ws.some(k=>k!==w)?{ws}:{}),rir:null,n:ex.sets,lo:ex.lo}}
     put('ses',d+'_'+dia.x.id,{date:d,day:dia.x.id,dayName:dia.x.name,ts:Date.now(),fin:Date.now(),deload:false,src:'reloj',e});put('state','imp-'+d,{ok:1});hay=true}
   return hay}
+function delGasto(J){let hay=false;for(const[d,v]of Object.entries(J.gasto||{}))if(FECHA.test(d)&&Number(v.total)>0){const x={total:Number(v.total),activa:Number(v.activa)||0,reposo:Number(v.reposo)||0};if(JSON.stringify(raw.state['gasto-'+d])!==JSON.stringify(x)){put('state','gasto-'+d,x);hay=true}}return hay}
 const serieTxt=x=>`${x.kg?kg(x.kg)+' kg × ':''}${x.reps}`,
  relojDia=d=>{const x=raw.state['serie-'+d];if(!x)return'';return x.act.map(a=>`<div class="list" style="margin-bottom:10px"><div class="it"><b>Del reloj: ${esc(a.nombre)}</b></div>${a.ej.map(e=>{const p=e.s.map(y=>y.desc).filter(Boolean);
    return`<div class="it"><b>${esc(e.n)}</b><span>${e.s.map(serieTxt).join(', ')}${p.length?` · descanso ${mmss(Math.round(sum(p)/p.length))}`:''}</span></div>`}).join('')}${a.sin?`<div class="it"><span>${a.sin} series de ejercicios que no reconozco.</span></div>`:''}</div>`).join('')};
@@ -661,6 +663,39 @@ async function importar(file){try{const d=JSON.parse(await file.text()),E=Object
     if(DAYS().length&&!confirm('Se sustituirá todo lo que hay en la app por el contenido de la copia. ¿Seguir?'))return false;
     if(!LS.set('sp-pend',d))throw 0;pend=d;for(const c of COL)raw[c]={};apply();S={...S,draft:{},day:null,date:null,act:null,form:null,tab:'hoy',aviso:''};LS.set('sp-draft',{})}
   catch{S.aviso='Ese archivo no es una copia válida de la app.';say(S.aviso);render();return false}render()}
+// ---------- revisión del plan cada 4 semanas: propone cambios y solo se aplican si los aceptas
+const revDesde=()=>raw.state.revision?.d||raw.state.plan?.from,revProxima=()=>revDesde()?addDays(revDesde(),28):null,revToca=()=>!!revProxima()&&today()>=revProxima();
+function revision(){const t=today(),ini=[addDays(t,-28),raw.state.plan?.from||''].sort().at(-1),dias=DAYS().filter(d=>!d.off);
+  const hechas=new Set(SES().filter(s=>s.date>=ini&&s.date<=t&&dias.some(d=>d.id===s.day)).map(s=>s.date+s.day)).size,
+    semanas=Math.max(1,(days(ini,t)+1)/7),asist=Math.min(1,hechas/(dias.length*semanas));
+  const L=dias.flatMap(d=>EXS(d.id).map(e=>{const h=hist(e.id).filter(x=>x.date>=ini&&!x.deload),m=x=>e.kind==='corporal'||!x.w?Math.max(...x.reps):Math.max(...x.reps.map(n=>x.w*(1+n/30))),
+    base={e,dia:d.name.replace(/ \(.*\)$/,''),n:h.length};
+    if(e.z&&dolorDe(e.z,t)>=4)return{...base,tipo:'dolor',txt:'Hay dolor en la zona que trabaja.',...(e.sets>2?{cambio:{sets:e.sets-1},que:`Bajar a ${e.sets-1} series`}:{que:'Consúltalo antes de seguir subiendo'})};
+    if(h.length<3)return{...base,tipo:'pocos'};
+    const pct=(m(h.at(-1))/m(h[0])-1)*100;if(pct>=2)return{...base,tipo:'mejora',pct};
+    if(e.sets<4&&asist>=.75)return{...base,tipo:'igual',pct,cambio:{sets:e.sets+1},que:`Subir a ${e.sets+1} series`};
+    const lo=e.lo>=8?e.lo-2:e.lo+2,hi=e.lo>=8?e.hi-2:e.hi+2;return{...base,tipo:'igual',pct,cambio:{lo,hi},que:`Cambiar a ${lo}-${hi} repeticiones`}}));
+  return{ini,hechas,asist,L}}
+function revCard(){const p=revProxima();if(!p)return'';
+  if(!S.rev)return`<div class="card"><h3>Revisión de 4 semanas</h3><p>${revToca()?'Ya toca revisar el plan.':`La próxima es el ${fd(p)}.`}</p><p><button data-a="rever">${revToca()?'Revisar ahora':'Ver cómo vas'}</button></p></div>`;
+  const R=revision(),unico=A=>[...new Map(A.map(x=>[x.e.name,x])).values()],de=k=>unico(R.L.filter(x=>x.tipo===k)),cambios=unico(R.L.filter(x=>x.cambio)),mejor=de('mejora').sort((a,b)=>b.pct-a.pct);
+  return`<div class="card"><h3>Revisión desde el ${fd(R.ini)}</h3><p>${R.hechas} ${R.hechas===1?'sesión':'sesiones'}, un ${Math.round(R.asist*100)} % de las previstas.${R.asist<.75?' Con esta asistencia no propongo añadir series.':''}</p>
+  ${mejor.length?`<p><b>Mejoran (${mejor.length}):</b> ${mejor.slice(0,6).map(x=>`${esc(x.e.name)} +${Math.round(x.pct)} %`).join(', ')}.</p>`:''}
+  ${cambios.length?`<p><b>Cambios propuestos</b></p>${cambios.map(x=>`<p style="margin:8px 0">${esc(x.e.name)}<br><span class="dim">${x.tipo==='dolor'?x.txt:'No mejora en este periodo.'}</span><br><button data-a="rvap" data-v="${esc(x.e.id)}">${x.que}</button></p>`).join('')}`:''}
+  ${de('pocos').length?`<p class="dim">${de('pocos').length} ejercicios tienen menos de 3 sesiones; aún no los juzgo.</p>`:''}
+  <p><button class="go" data-a="rvok">Dar la revisión por hecha</button></p><p><button class="link" data-a="rever">Cerrar</button></p></div>`}
+// ---------- recordatorios: un archivo de calendario, para que avise el iPhone aunque la app esté cerrada
+const horas=()=>({dormir:raw.state.dormir?.h||'22:30',entreno:raw.state.horario?.entreno||'06:45'});
+const menos=(h,min)=>{const[a,b]=h.split(':').map(Number),x=(a*60+b-min+1440)%1440;return`${String(Math.floor(x/60)).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`};
+function icsTexto(){const h=horas(),t=today(),n=x=>x.replace(/-/g,''),txt=x=>x.replace(/([,;\\])/g,'\\$1');
+  const ev=(id,dia,hora,regla,titulo)=>['BEGIN:VEVENT',`UID:sobrecarga-${id}@app`,`DTSTAMP:${n(t)}T000000Z`,`DTSTART:${n(dia)}T${hora.replace(':','')}00`,'DURATION:PT10M',`RRULE:${regla}`,`SUMMARY:${txt(titulo)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${txt(titulo)}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT'];
+  const E=[ev('cena',t,menos(h.dormir,120),'FREQ=DAILY','Revisa tus calorías de hoy en Sobrecarga'),ev('dormir',t,menos(h.dormir,45),'FREQ=DAILY',`Baja el ritmo: a la cama a las ${h.dormir}`)];
+  for(const d of DAYS().filter(d=>!d.off&&dowDe(d)!=null)){const dow=dowDe(d);E.push(ev(d.id,addDays(t,(dow-wd(t)+7)%7),h.entreno,`FREQ=WEEKLY;BYDAY=${['MO','TU','WE','TH','FR','SA','SU'][dow]}`,`Hoy toca ${d.name.replace(/ \(.*\)$/,'')}`))}
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sobrecarga//ES','CALSCALE:GREGORIAN',...E.flat(),'END:VCALENDAR'].join('\r\n')+'\r\n'}
+function recordar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([icsTexto()],{type:'text/calendar'}));a.download='recordatorios-sobrecarga.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+const recCard=()=>{const h=horas();return`<div class="card"><h3>Recordatorios en el iPhone</h3><label for="h-dormir">Me acuesto a las</label><input id="h-dormir" type="time" data-hora="dormir" value="${h.dormir}"><label for="h-entreno">Aviso de entreno a las</label><input id="h-entreno" type="time" data-hora="entreno" value="${h.entreno}">
+  <p class="dim">Calorías 2 horas antes de dormir, bajar el ritmo 45 minutos antes y aviso los días de entreno. Se añaden a tu calendario; para quitarlos, borra allí el evento y sus repeticiones.</p><p><button class="go" data-a="ics">Añadir al calendario</button></p><p class="dim" style="margin-bottom:0">El descanso entre series ya lo avisa el reloj con el entreno enviado.</p></div>`};
+
 function rutina(){const F=S.form,form=()=>`<div class="note"><label for="f-name">Nombre</label><input id="f-name" data-f="name" value="${esc(F.name)}">
   <label for="f-kind">Material</label><select id="f-kind" data-f="kind">${Object.entries(KIND).map(([k,t])=>`<option value="${k}" ${k===F.kind?'selected':''}>${t}</option>`).join('')}</select>
   <label for="f-day">Día</label><select id="f-day" data-f="day">${DAYS().map(d=>`<option value="${esc(d.id)}" ${d.id===F.day?'selected':''}>${esc(d.name)}</option>`).join('')}</select>
@@ -669,7 +704,7 @@ function rutina(){const F=S.form,form=()=>`<div class="note"><label for="f-name"
   <label for="f-rest">Descanso entre series (segundos)</label><input id="f-rest" data-f="rest" inputmode="numeric" value="${esc(F.rest??restSecs({hi:num(F.hi)||12}))}">
   ${F.err?`<p class="bad" role="alert">${F.err}</p>`:''}<button class="go" data-a="fsave">Guardar ejercicio</button><div class="row" style="margin-top:8px"><button data-a="fx">Cancelar</button>${F.id?`<button data-a="fup">Subir en la lista</button><button data-a="fdel">${S.del===F.id?'¿Seguro? Borrar':'Borrar'}</button>`:''}</div></div>`;
   const m=DAYS().map(d=>`<div class="row sp" style="margin-top:26px"><h3>${esc(d.name)}${d.off?' <small class="dim">fuera de la rotación</small>':''}</h3><button data-a="dren" data-v="${esc(d.id)}">${S.ren===d.id?'Cerrar':'Cambiar'}</button></div>${S.ren===d.id?`<label for="dn">Nombre del día</label><input id="dn" data-dn="${esc(d.id)}" value="${esc(d.name)}"><p class="dim">Día fijo de la semana</p><div class="chips">${['Sin día',...DOW].map((n,i)=>`<button data-a="dow" data-v="${esc(d.id)}|${i-1}" aria-pressed="${(dowDe(d)??-1)===i-1}">${n}</button>`).join('')}</div><p><button data-a="doff" data-v="${esc(d.id)}">${d.off?'Volver a la rotación':'Quitar de la rotación'}</button></p><p><button data-a="ddel" data-v="${esc(d.id)}">${S.del===d.id?'¿Seguro? Se borra con sus ejercicios':'Borrar día'}</button></p>`:''}${EXS(d.id).map(e=>F?.id===e.id?form():`<button class="it" data-a="fopen" data-v="${esc(e.id)}"><b>${esc(e.name)}</b><span class="r">${e.sets} × ${e.lo} a ${e.hi}</span><span>${KIND[e.kind]||''}</span><span class="r">+${kg(e.step)} kg</span></button>`).join('')}${F&&!F.id&&F.day0===d.id?form():`<p><button data-a="fnew" data-v="${esc(d.id)}">Añadir ejercicio</button></p>`}`).join('')+`<h2>Más</h2><div class="row"><button data-a="dadd">Añadir día</button>${dlOn(today())?'<button data-a="dl0">Terminar la descarga</button>':'<button data-a="dl1">Empezar 7 días de descarga</button>'}</div>`+copia()+'<p><button class="link" data-a="tab" data-v="guia">Cómo decide la app ›</button></p>';
-  return['<h1>Rutina</h1><p>Toca un ejercicio para cambiar series, repeticiones o salto de peso.</p>',m]}
+  return['<h1>Rutina</h1><p>Toca un ejercicio para cambiar series, repeticiones o salto de peso.</p>',revCard()+recCard()+m]}
 
 const guia=()=>['<h1>Cómo decide</h1><p>Primero más repeticiones, luego más peso.</p>',`
 <h2>Las reglas</h2><ol><li><b>Suma una repetición.</b> Con el mismo peso, busca una más que la última vez.</li><li><b>Sube el peso</b> cuando todas las series lleguen al máximo del rango. Si el salto supera el 10 % del peso, pide dos repeticiones extra antes.</li><li><b>Si te sobraban 3 o más</b>, el problema es de esfuerzo: pide una más en cada serie.</li><li><b>Tres sesiones sin mejorar</b>, o dos por debajo del mínimo: baja cerca de un 10 % y vuelve a subir.</li><li><b>Si se atasca otra vez</b> sin superar tu marca, propone una serie más, o cambiar el rango si ya haces cinco.</li><li><b>Si se atasca a la vez la mitad de tus ejercicios</b>, propone 7 días de descarga.</li></ol>
@@ -726,7 +761,9 @@ const exNow=()=>actual(S.act),putEx=(e)=>{const{id,...d}=e;put('ex',id,d)};
 const redraft=id=>{for(const k in S.draft)if((!id||k.endsWith('|'+id))&&!S.draft[k].done.some(Boolean))delete S.draft[k]};
 const A={
  exp(){exportar()},
- reloj(){enviarReloj()},relojver(){estadoReloj()},
+ reloj(){enviarReloj()},ics(){recordar()},rever(){S.rev=!S.rev},rvir(){S.tab='rut';S.rev=true;scrollTo(0,0)},
+ rvap(v){const x=revision().L.find(y=>y.e.id===v);if(!x?.cambio)return;for(const y of EXS())if(y.name===x.e.name&&!raw.days[y.day]?.off){const{id,...e}=y;put('ex',id,{...e,...x.cambio})}toast('✓ Cambiado. Vuelve a enviar al reloj.')},
+ rvok(){put('state','revision',{d:today()});S.rev=false;toast('✓ Revisión guardada')},relojver(){estadoReloj()},
  ghcon(){conectar()},ghrec(){recuperar()},async ghsub(){GH.sucio=Date.now();await subir();toast(GH.error||'✓ Copiado')},
  async ghpisar(){if(S.del!=='pisar'){S.del='pisar';return}S.del=null;await subir(true);toast(GH.error||'✓ Copiado')},
  ghoff(){if(S.del!=='gh'){S.del='gh';return}S.del=null;clearTimeout(ghT);GH=null;localStorage.removeItem('sp-gh')},
@@ -790,6 +827,7 @@ document.addEventListener('change',ev=>{const t=ev.target;C.change(t);
   if(t.id==='imp'){if(t.files[0])importar(t.files[0])}
   else if(t.id==='fecha'){if(!t.value)return;S.date=t.value>=today()?null:t.value;S.act=null;render()}
   else if(t.id==='sel'){S.sel=t.value;render()}
+  else if(t.dataset.hora&&t.value){if(t.dataset.hora==='dormir')put('state','dormir',{h:t.value});else put('state','horario',{entreno:t.value});late=true}
   else if(t.dataset.dn&&t.value.trim()){put('days',t.dataset.dn,{...raw.days[t.dataset.dn],name:t.value.trim()});late=true}});
 const ro=new ResizeObserver(chart);ro.observe(document.body);
 async function start(d){if(d?.tab)S={...S,...d};apply();render();
