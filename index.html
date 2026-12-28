@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
-<title>Sobrecarga progresiva</title>
+<title>LiftBoom</title>
 <meta name="claude:search" content="Registro de entrenamiento de fuerza para el móvil. Apuntas peso, repeticiones y esfuerzo de cada serie y la página calcula qué toca la próxima sesión con doble progresión, detecta estancamientos y propone descargas. Cabecera amarilla con la barra y los discos dibujados. También: diario de gimnasio, workout log, progressive overload tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sobrecarga">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LiftBoom">
 <meta name="theme-color" content="#eeefe9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a0a0f" media="(prefers-color-scheme: dark)">
 <style>
 @font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(vendor/barlow-latin-400.woff2) format('woff2')}
@@ -121,7 +121,7 @@ details.mas{margin:18px 0}details.mas>summary{color:var(--dim);text-align:center
 @media (prefers-reduced-motion:reduce){.capa *{animation:none!important}.confeti{display:none}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style></head><body>
-<div id="app"><header><div class="w"><h1>Sobrecarga</h1></div></header></div>
+<div id="app"><header><div class="w"><h1>LiftBoom</h1></div></header></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="rest" hidden><div><b id="rt" role="timer">0:00</b><small id="rn"></small></div><button data-a="radj" data-v="-15">−15 s</button><button data-a="radj" data-v="15">+15 s</button><button data-a="rskip" id="rk">Saltar</button><i id="rb"></i></div>
 <div class="w"><p id="msg" role="status"></p></div>
@@ -560,12 +560,12 @@ async function compartir(L=LOGRO){if(!L)return;const c=document.createElement('c
   try{await document.fonts.load("800 100px 'Barlow Condensed'")}catch{}
   const fondo=g.createRadialGradient(540,0,50,540,0,1100);fondo.addColorStop(0,'#2f3a0c');fondo.addColorStop(1,'#0a0a0f');g.fillStyle=fondo;g.fillRect(0,0,1080,1350);g.textAlign='center';
   const t=(x,px,col,y,cx=540,max=980)=>{g.font=`800 ${px}px 'Barlow Condensed',sans-serif`;g.fillStyle=col;g.fillText(x,cx,y,max)};
-  t('sobrecarga',48,'#fff',90);t(`${L.cifra} ${L.uni}`,240,'#ffc23d',330);t(L.titulo,64,'#fff',430);
+  t('liftboom',48,'#fff',90);t(`${L.cifra} ${L.uni}`,240,'#ffc23d',330);t(L.titulo,64,'#fff',430);
   for(const[M,x0]of[[FRENTE,190],[ESPALDA,560]]){g.save();g.translate(x0,480);g.scale(1.55,1.55);g.translate(-8,0);
     for(const espejo of[0,1]){g.save();if(espejo){g.translate(200,0);g.scale(-1,1)}g.fillStyle='#1a2a52';g.fill(new Path2D(SIL));g.beginPath();g.ellipse(100,31,19,25,0,0,7);g.fill();g.restore()}
     for(const espejo of[0,1]){g.save();if(espejo){g.translate(200,0);g.scale(-1,1)}for(const[k,P]of Object.entries(M))for(const d of P){const p=new Path2D(d);g.fillStyle=L.hot[k]>=1?'#ff4a3d':L.hot[k]?'#ff9a3d':'#27407a';g.fill(p);g.strokeStyle='#0a1228';g.lineWidth=1.4;g.stroke(p)}g.restore()}g.restore()}
   L.stats.forEach(([v,x],i)=>{t(String(v),90,'#fff',1240,210+i*330,300);t(x,36,'#95a5c6',1290,210+i*330,300)});
-  const b=await new Promise(ok=>c.toBlob(ok,'image/png')),f=new File([b],'sobrecarga.png',{type:'image/png'});
+  const b=await new Promise(ok=>c.toBlob(ok,'image/png')),f=new File([b],'liftboom.png',{type:'image/png'});
   if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch{}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()}
 function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=EXS(S.day);
@@ -761,7 +761,7 @@ const relojEnvio=()=>{if(!GH)return'';const e=RELOJ&&RELOJ.envio===GH.envio?RELO
   ${!GH.envio?'':!e?'<p>Enviado. Garmin tarda 1 o 2 minutos.</p><p><button class="link" data-a="relojver">Comprobar</button></p>':e.error?`<p class="bad">${e.error==='SystemExit'?'No se ha enviado: falta iniciar sesión en Garmin (proceso «Entrar en Garmin» en GitHub).':'El envío ha fallado. La sesión de Garmin puede haber caducado.'}</p>`:`<p>✓ ${e.sesiones} sesiones en Garmin Connect${e.avisos?', pero alguna no se ha podido programar o mandar al reloj':''}. Abre Garmin Connect y sincroniza el reloj.</p>`}</div>`};
 
 const copia=()=>{const c=LS.get('sp-copia');return`<p><button class="link" data-a="xver">Ver la bienvenida</button></p>${relojEnvio()}${nube()}<h2>Copia de seguridad</h2><p>Tus datos están solo en este móvil. ${c?'Última copia: '+fd(c)+'.':'Aún no has guardado ninguna copia.'}</p><div class="row"><button data-a="exp">Guardar copia</button><label class="file">Cargar copia<input type="file" id="imp" accept=".json,application/json"></label></div>${S.aviso?`<p role="status"><b>${esc(S.aviso)}</b></p>`:''}`};
-async function exportar(){const name=`sobrecarga-${today()}.json`,f=new File([JSON.stringify(pend)],name,{type:'application/json'});
+async function exportar(){const name=`liftboom-${today()}.json`,f=new File([JSON.stringify(pend)],name,{type:'application/json'});
   try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}LS.set('sp-copia',today());render()}catch{}}
 async function importar(file){try{const d=JSON.parse(await file.text()),E=Object.entries(d);
     if(!E.length||!E.every(([k,v])=>/^(days|ex|ses|state|food|log|body)\/[\w-]+$/.test(k)&&v&&typeof v==='object'))throw 0;
@@ -802,10 +802,10 @@ const horas=()=>({dormir:raw.state.dormir?.h||'22:30',entreno:raw.state.horario?
 const menos=(h,min)=>{const[a,b]=h.split(':').map(Number),x=(a*60+b-min+1440)%1440;return`${String(Math.floor(x/60)).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`};
 function icsTexto(){const h=horas(),t=today(),n=x=>x.replace(/-/g,''),txt=x=>x.replace(/([,;\\])/g,'\\$1');
   const ev=(id,dia,hora,regla,titulo)=>['BEGIN:VEVENT',`UID:sobrecarga-${id}@app`,`DTSTAMP:${n(t)}T000000Z`,`DTSTART:${n(dia)}T${hora.replace(':','')}00`,'DURATION:PT10M',`RRULE:${regla}`,`SUMMARY:${txt(titulo)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${txt(titulo)}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT'];
-  const E=[ev('cena',t,menos(h.dormir,120),'FREQ=DAILY','Revisa tus calorías de hoy en Sobrecarga'),ev('dormir',t,menos(h.dormir,45),'FREQ=DAILY',`Baja el ritmo: a la cama a las ${h.dormir}`)];
+  const E=[ev('cena',t,menos(h.dormir,120),'FREQ=DAILY','Revisa tus calorías de hoy en LiftBoom'),ev('dormir',t,menos(h.dormir,45),'FREQ=DAILY',`Baja el ritmo: a la cama a las ${h.dormir}`)];
   for(const d of DAYS().filter(d=>!d.off&&dowDe(d)!=null)){const dow=dowDe(d);E.push(ev(d.id,addDays(t,(dow-wd(t)+7)%7),h.entreno,`FREQ=WEEKLY;BYDAY=${['MO','TU','WE','TH','FR','SA','SU'][dow]}`,`Hoy toca ${d.name.replace(/ \(.*\)$/,'')}`))}
-  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sobrecarga//ES','CALSCALE:GREGORIAN',...E.flat(),'END:VCALENDAR'].join('\r\n')+'\r\n'}
-function recordar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([icsTexto()],{type:'text/calendar'}));a.download='recordatorios-sobrecarga.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LiftBoom//ES','CALSCALE:GREGORIAN',...E.flat(),'END:VCALENDAR'].join('\r\n')+'\r\n'}
+function recordar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([icsTexto()],{type:'text/calendar'}));a.download='recordatorios-liftboom.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 const recCard=()=>{const h=horas();return`<div class="card"><h3>Recordatorios en el iPhone</h3><label for="h-dormir">Me acuesto a las</label><input id="h-dormir" type="time" data-hora="dormir" value="${h.dormir}"><label for="h-entreno">Aviso de entreno a las</label><input id="h-entreno" type="time" data-hora="entreno" value="${h.entreno}">
   <p class="dim">Calorías 2 horas antes de dormir, bajar el ritmo 45 minutos antes y aviso los días de entreno. Se añaden a tu calendario; para quitarlos, borra allí el evento y sus repeticiones.</p><p><button class="go" data-a="ics">Añadir al calendario</button></p><p class="dim" style="margin-bottom:0">El descanso entre series ya lo avisa el reloj con el entreno enviado.</p></div>`};
 
