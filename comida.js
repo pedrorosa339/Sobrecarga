@@ -233,7 +233,7 @@ function cambio(){const F=S.f,e=menu(F.d)[F.k],x=e&&raw.food[e.id],n=F.k==='pre'
   return[back('Volver')+`<h1>Cambiar ${n}</h1><p>${fd(F.d)}</p>`,m]}
 
 // ---------- lista de la compra
-const tabs=c=>`<div class="opt" style="margin:0 0 8px" role="group" aria-label="Apartado de comida">${[['dia','Día','cgodia'],['plan','Plan','cgoplan'],['shop','Compra','cgoshop']].map(([k,n,a])=>`<button data-a="${a}" aria-pressed="${k===c}">${n}</button>`).join('')}</div>`;
+const tabs=c=>`<div class="tabs" role="group" aria-label="Apartado de comida">${[['dia','Día','cgodia'],['plan','Plan','cgoplan'],['shop','Compra','cgoshop']].map(([k,n,a])=>`<button data-a="${a}" aria-pressed="${k===c}">${n}</button>`).join('')}</div>`;
 const DIAS={4:'Viernes',5:'Sábado',6:'Domingo'},diaCompra=()=>raw.state.compra?.dia??5;
 // lunes de la semana que toca: desde tu día de compra ya es la siguiente
 const lunes=()=>{const t=today(),w=wd(t),l=shift(t,-w);return w>=diaCompra()?shift(l,7):l};
