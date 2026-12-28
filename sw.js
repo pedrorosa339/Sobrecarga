@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin conexión. Red primero para recibir cambios.
-const C='sobrecarga-v25';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','comida.js','manifest.webmanifest','icon-180.png','icon-512.png','vendor/barlow-latin-400.woff2','vendor/barlow-latin-600.woff2','vendor/barlow-latin-700.woff2','vendor/barlow-condensed-latin-700.woff2','vendor/barlow-condensed-latin-800.woff2'])))});
+const C='sobrecarga-v26';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','comida.js','extras.js','manifest.webmanifest','icon-180.png','icon-512.png','vendor/barlow-latin-400.woff2','vendor/barlow-latin-600.woff2','vendor/barlow-latin-700.woff2','vendor/barlow-condensed-latin-700.woff2','vendor/barlow-condensed-latin-800.woff2'])))});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||r.url.startsWith('https://api.github.com/'))return;
   // sin caché HTTP para lo propio: GitHub Pages deja la versión vieja 10 minutos
