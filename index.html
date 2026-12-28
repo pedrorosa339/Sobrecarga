@@ -546,7 +546,7 @@ function chart(){const v=$('ch');if(!v)return;const e=raw.ex[S.sel],p=pt(hist(S.
 
 // ---------- copia automática en un repositorio privado de GitHub y datos de Garmin
 // sp-gh {repo,token,sha,sucio,error} queda fuera de pend: la clave nunca viaja en la copia
-let GH=LS.get('sp-gh'),ghT,ghCola=Promise.resolve();
+let GH=LS.get('sp-gh'),ghErr='',ghT,ghCola=Promise.resolve();
 const ghSave=()=>LS.set('sp-gh',GH),marca=()=>{if(!GH)return;GH.sucio=Date.now();ghSave();clearTimeout(ghT);ghT=setTimeout(subir,30000)};
 const gh=(ruta,o={},tipo='application/vnd.github+json')=>fetch(`https://api.github.com/repos/${GH.repo}${ruta}`,{...o,cache:'no-store',headers:{Accept:tipo,Authorization:'Bearer '+GH.token}});
 const falloGh=c=>c===401?'La clave no vale o ha caducado.':c===403?'La clave no tiene permiso de escritura en ese repositorio.':c===404?'No encuentro el repositorio. Revisa el nombre y los permisos de la clave.':`GitHub ha respondido con el error ${c}.`;
@@ -567,11 +567,11 @@ async function garmin(){if(!GH)return;try{const x=await gh('/contents/garmin.jso
       for(const k of['sueno','pasos'])if(!a[k]&&Number(v[k])>0)n[k]=Number(v[k]);if(n.sueno!==a.sueno||n.pasos!==a.pasos){put('state','salud-'+d,n);hay=true}}
     GH.garmin=today();ghSave();if(hay)soft()}catch{}}
 async function conectar(){const repo=$('gh-repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token=$('gh-token').value.trim();
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token)return toast('Escribe usuario/repositorio y la clave.');GH={repo,token};
-  try{const x=await gh('');if(!x.ok)throw x.status;if(!(await x.json()).private){GH=null;return toast('Ese repositorio es público. Usa uno privado.')}
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){ghErr='Escribe usuario/repositorio y la clave.';return render()}ghErr='';GH={repo,token};
+  try{const x=await gh('');if(!x.ok)throw x.status;if(!(await x.json()).private)throw'Ese repositorio es público. Usa uno privado.'
     ghSave();if(await shaRemota()){GH.conflicto=true;ghSave();render()}else{await subir(true);toast(GH.error||'✓ Conectado')}garmin()}
-  catch(c){GH=null;toast(typeof c==='number'?falloGh(c):'Sin conexión.')}render()}
-const nube=()=>!GH?`<div class="card"><h3>Copia automática en GitHub</h3><label for="gh-repo">Repositorio privado</label><input id="gh-repo" autocomplete="off" autocapitalize="off" placeholder="usuario/sobrecarga-datos"><label for="gh-token">Clave de GitHub</label><input id="gh-token" type="password" autocomplete="off"><p><button class="go" data-a="ghcon">Conectar</button></p><p class="dim">La clave se guarda solo en este móvil.</p></div>`
+  catch(c){GH=null;ghErr=typeof c==='number'?falloGh(c):typeof c==='string'?c:'No se ha podido conectar. Revisa la clave y la conexión.'}render()}
+const nube=()=>!GH?`<div class="card"><h3>Copia automática en GitHub</h3><label for="gh-repo">Repositorio privado</label><input id="gh-repo" autocomplete="off" autocapitalize="off" placeholder="usuario/sobrecarga-datos"><label for="gh-token">Clave de GitHub</label><input id="gh-token" type="password" autocomplete="off"><p><button class="go" data-a="ghcon">Conectar</button></p>${ghErr?`<p class="bad"><b>Sin conectar.</b> ${esc(ghErr)}</p>`:'<p class="dim">Sin conectar.</p>'}<p class="dim">La clave se guarda solo en este móvil.</p></div>`
  :`<div class="card"><h3>Copia automática en GitHub</h3><p>${esc(GH.repo)}. ${GH.ok?'Última copia: '+fd(GH.ok)+'.':'Aún sin copia.'}${GH.sucio&&GH.ok?' Hay cambios por subir.':''}</p>
   ${GH.error?`<p class="bad">${esc(GH.error)}</p>`:''}${GH.conflicto?'<div class="note"><p><b>En GitHub hay una copia que no es de este móvil.</b> Recupérala, o sustitúyela por lo que hay aquí.</p></div>':''}
   <p><button data-a="ghrec">Recuperar de GitHub</button> ${GH.conflicto?`<button data-a="ghpisar">${S.del==='pisar'?'¿Seguro? Sustituir':'Sustituir la de GitHub'}</button>`:'<button data-a="ghsub">Copiar ahora</button>'}</p>
