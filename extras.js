@@ -18,7 +18,7 @@ function record(ex,k){const d=draft(ex),w=num(d.ws[k]);if(!d.done[k]||!w||!(d.re
 function vivo(L){const plan={},hecho={};for(const e0 of L){const e=actual(e0.id),d=S.draft[sid()+'|'+e.id],s=guardado(e0.id),total=s?Math.max(s.reps.length,1):(d?.reps.length||e.sets),n=s?s.reps.length:(d?.done.filter(Boolean).length||0);
     for(const[k,v]of Object.entries(musculos(e.name))){plan[k]=(plan[k]||0)+total*v;hecho[k]=(hecho[k]||0)+n*v}}
   const h={};for(const k in plan)h[k]=Math.min(1,hecho[k]/plan[k]);const p=sum(Object.values(plan));return{h,pct:p?Math.round(sum(Object.values(hecho))/p*100):0}}
-function encendido(L){const{h,pct}=vivo(L);return`<div class="vivo"><div class="cuerpos">${silueta('d',h,true)}${silueta('e',h,true)}</div><p><b>${pct} %</b> del entreno encendido</p></div>`}
+function encendido(L){const{h,pct}=vivo(L);if(!pct)return'';return`<div class="vivo"><div class="cuerpos">${silueta('d',h,true)}${silueta('e',h,true)}</div><p><b>${pct} %</b> del entreno encendido</p></div>`}
 
 // ---------- el mes en historias
 function mesDe(){const t=today(),este=t.slice(0,7),antes=addDays(este+'-01',-1).slice(0,7),hay=m=>SES().some(s=>s.date.startsWith(m));
