@@ -159,9 +159,12 @@ const enLista=h=>h?`<div class="comidas">${h}</div>`:'';
 const frase=q=>/\d|,|\sy\s/.test(q);
 const ideas=()=>IDEAS.filter(t=>t.items.length);
 const filaIdea=t=>fila('cttoma',t.name,t.name,`Combinación, ${r0(total(t.items.map(parte)).kcal)} kcal, ${r0(total(t.items.map(parte)).p)} g prot`);
+const MOMENTOS={des:'Desayuno',alm:'Comida',otr:'Merienda',cen:'Cena',pre:'Antes de entrenar'};
+function combinar(){const m=S.f.m||hora(),L=ideas().filter(t=>t.cat===m),P=PLATOS.filter(x=>x.cat===m);if(!IDEAS.length)return'';
+  const R=[...L.map(filaIdea),...P.map(x=>filaAlimento(x,1))];return`<h2>Ideas para combinar</h2><div class="chips" role="group" aria-label="Momento">${Object.entries(MOMENTOS).map(([k,t])=>`<button data-a="cidea" data-v="${k}" aria-pressed="${m===k}">${t}</button>`).join('')}</div>`+enLista((S.f.mas?R:R.slice(0,5)).join(''))+(R.length>5&&!S.f.mas?`<p><button data-a="cmasideas">Ver ${R.length-5} más</button></p>`:'')}}
 function sugeridos(){const F=S.f,q=(F.q||'').trim();
   if(F.edit||F.todos||F.cat)return results();
-  if(!q)return`<h2>Lo de siempre</h2>`+enLista(deSiempre().map((r,i)=>r.items?fila('ctrep',i,r.name,`Toma guardada, ${r0(total(r.items.map(parte)).kcal)} kcal`):filaAlimento(findFood(r.id),r.q)).join(''));
+  if(!q)return`<h2>Lo de siempre</h2>`+enLista(deSiempre().map((r,i)=>r.items?fila('ctrep',i,r.name,`Toma guardada, ${r0(total(r.items.map(parte)).kcal)} kcal`):filaAlimento(findFood(r.id),r.q)).join(''))+combinar();
   let h='';
   if(frase(q)){const L=leer(q),si=L.filter(a=>a.x),no=L.filter(a=>!a.x);
     if(si.length)h+=`<div class="card"><p style="margin-top:0">${si.map(a=>`${esc(corto(a.x.name))} <span class="dim">${a.x.unit==='g'?`${kg(a.g)} g`:amount(a.q,'r')}</span>`).join('<br>')}</p>${no.length?`<p class="dim">No conozco: ${no.map(a=>esc(a.nombre)).join(', ')}</p>`:''}<button class="go" data-a="ctfrase">Poner ${si.length>1?'todo':'esto'}</button></div>`}
@@ -539,6 +542,7 @@ const A={
  cdsave(){const F=S.f,d=F.d,o=dishTotals(d);F.err=!d.name.trim()?'Ponle nombre.':!(N(d.n)>0)?'Pon cuántas raciones salen.':!o.kcal?'Faltan ingredientes o las calorías.':'';if(F.err)return;
   const id=F.id||uid();put('food',id,{...raw.food[id],...(d.cat?{cat:d.cat}:{}),name:d.name.trim(),unit:'r',...o,n:N(d.n),ing:d.ing,src:raw.food[id]?.src||'propio',editado:true,used:Date.now()});toast('✓ Plato guardado');go(F.back||{v:'add',qty:1})},
  ctadd(v){S.f.nombre=null;const [id,q]=v.split('|');meter1(id,q);S.f.q='';S.f.err=''},
+ cidea(v){S.f.m=v;S.f.mas=false},cmasideas(){S.f.mas=true},
  cttoma(v){S.f.nombre=cesta().length?null:v;for(const i of ideas().find(t=>t.name===v).items)meter1(i.id,i.q);S.f.q='';S.f.err=''},
  ctrep(v){S.f.nombre=cesta().length?null:deSiempre()[v].name;for(const i of deSiempre()[v].items)meter1(i.id,i.q);S.f.err=''},
  ctfrase(){S.f.nombre=null;for(const a of leer(S.f.q))if(a.x)meter1(a.x.id,a.x.unit==='g'?a.g:a.q);S.f.q='';S.f.err=''},
