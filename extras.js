@@ -1,6 +1,7 @@
 // Celebración de récords, músculos en vivo, resumen del mes, bienvenida y animaciones de los ejercicios
 window.Extras=function(c){
-const{S,raw,put,esc,kg,num,today,addDays,SES,EXS,hist,pesoMax,historias,musculos,MUS,silueta,calientes,cuerpos,draft,sid,guardado,actual,toast,render,sum,uid,LS,compartir,TPL,sinTildes}=c;
+const{S,raw,put,esc,kg,num,today,addDays,SES,EXS,hist,pesoMax,historias,musculos,MUS,silueta,calientes,cuerpos,draft,sid,guardado,actual,toast,render,sum,uid,LS,compartir,TPL,sinTildes,ponObjetivo,horas,recordar}=c;
+const $=id=>document.getElementById(id);
 const C=['#ff4a3d','#3d6bff','#ffc23d','#2fbf71','#fff'];
 const capa=(id,html)=>{cerrar(id);const d=document.createElement('div');d.id=id;d.className='capa';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.innerHTML=html;document.body.append(d);d.querySelector('button')?.focus({preventScroll:true});return d};
 const cerrar=id=>document.getElementById(id)?.remove();
@@ -42,19 +43,38 @@ function historia(){const{d,i}=H,P=[
 function abrirMes(){const m=mesDe();if(!m)return toast('Aún no hay entrenos que resumir.');H={d:datosMes(m),i:0};historia()}
 const botonMes=()=>mesDe()?`<button class="mesbtn" data-a="xmes"><b>Tu mes en historias</b><span>Para ver y compartir</span></button>`:'';
 
-// ---------- bienvenida: cuatro preguntas y un plan
-const Q=[['obj','¿Qué buscas?',[['musculo','Ganar músculo'],['fuerza','Ganar fuerza'],['grasa','Perder grasa sin perder músculo']]],
-  ['dias','¿Cuántos días puedes entrenar?',[['0','2 o 3 días'],['1','4 días'],['2','5 o 6 días']]],
+// ---------- bienvenida: objetivo, peso, días y minutos; deja entreno, comida y avisos listos
+const Q=[['obj','¿Qué buscas?',[['Volumen','Ganar músculo'],['Déficit','Perder grasa'],['Recomposición','Las dos cosas a la vez'],['Mantenimiento','Mantenerme en forma']]],
+  ['peso','¿Cuánto pesas?'],
+  ['dias','¿Cuántos días a la semana?',[['2','2 días'],['3','3 días'],['4','4 días'],['5','5 días'],['6','6 días']]],
+  ['min','¿Cuánto dura cada entreno?',[['30','30 minutos'],['45','45 minutos'],['60','1 hora'],['75','1 hora y cuarto']]],
   ['nivel','¿Cuánto llevas entrenando?',[['nuevo','Estoy empezando'],['medio','Más de 6 meses'],['alto','Varios años']]]];
+const DIAS={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4],6:[0,1,2,3,4,5]},
+  // punto de partida por kilo de peso: [kcal, proteína]. Estimación, se corrige con la báscula
+  COMER={'Volumen':[36,1.8],'Déficit':[25,2],'Recomposición':[30,2],'Mantenimiento':[32,1.6]};
 let W=null;
-function plan(){return TPL[+W.dias][2].map(([n,...L])=>[n,...L.map(e=>{const x={...e};if(W.nivel==='nuevo')x.sets=2;if(W.nivel==='alto')x.sets=e.sets+1;if(W.obj==='fuerza'&&e.kind==='barra'){x.lo=4;x.hi=6}return x})])}
-function paso(){const i=W.i;let m;
-  if(i===0)m=`<div class="slide"><div class="logo2" aria-hidden="true"><i></i><i></i><i></i><b></b><i></i><i></i><i></i></div><h2 class="grande">Cada semana,<br>un poco más.</h2><p>Te digo cuánto peso poner, qué comer y cuándo apretar.</p></div><button class="go" data-a="xpaso" data-v="">Empezar</button>${W.previa?'':'<label class="file">Tengo una copia: cargarla<input type="file" id="imp" accept=".json,application/json"></label>'}`;
-  else if(i<=Q.length){const[k,t,O]=Q[i-1];m=`<div class="tramos">${Q.map((_,n)=>`<i class="${n<i?'on':''}"></i>`).join('')}</div><h2 class="grande">${t}</h2><div class="opciones">${O.map(([v,x])=>`<button data-a="xpaso" data-v="${k}:${v}">${x}</button>`).join('')}</div>`}
-  else{const P=plan(),hot=calientes(P.flatMap(d=>d.slice(1).map(e=>e.name)));
-    m=`<div class="slide"><p>Tu plan está listo</p><h2 class="grande">${TPL[+W.dias][1].split(',')[0]}</h2>${cuerpos(hot)}<div class="list">${P.map(([n,...L])=>`<div class="it"><b>${esc(n)}</b><span class="r">${sum(L.map(e=>e.sets))}<small> series</small></span><span style="grid-column:1/-1">${L.map(e=>esc(e.name)).join(', ')}</span></div>`).join('')}</div></div><button class="go" data-a="xcrea">${W.previa?'Cerrar la vista previa':'Usar este plan'}</button>${W.previa?'<p>Es una muestra: tu rutina no cambia.</p>':''}`}
-  capa('bienvenida',`${i||W.previa?`<button class="x" data-a="${i?'xvuelve':'xcierra'}" data-v="bienvenida" aria-label="${i?'Atrás':'Cerrar'}">${i?'‹':'✕'}</button>`:''}${m}`)}
+const comida=()=>{const[k,p]=COMER[W.obj],w=W.peso;return{kcal:Math.round(w*k/50)*50,p:Math.round(w*p/5)*5}};
+// 5 días: torso y pierna más uno de cuerpo entero. 6 días: empuje, tirón y pierna dos veces
+function plantilla(n){if(n<=4)return TPL[n===2?0:n===3?2:1][2];
+  if(n===5){const T=TPL[1][2];return[T[0],T[1],['Cuerpo entero',...TPL[0][2][0].slice(1)],T[2],T[3]]}
+  return[1,2].flatMap(k=>TPL[2][2].map(([x,...L])=>[`${x} ${k}`,...L]))}
+function plan(){return plantilla(+W.dias).map(([n,...L])=>[n,...L.map(e=>{const x={...e};if(W.nivel==='nuevo')x.sets=2;if(W.nivel==='alto')x.sets=e.sets+1;return x})])}
+function paso(){const i=W.i,tramos=`<div class="tramos">${Q.map((_,n)=>`<i class="${n<i?'on':''}"></i>`).join('')}</div>`;let m,atras=i>0&&i<=Q.length+1;
+  if(i===0)m=`<div class="slide"><img class="marca" src="icon-180.png" alt=""><h2 class="grande">Cada semana,<br>un poco más.</h2><p>En un minuto tienes tu entreno y tu comida listos.</p></div><button class="go" data-a="xpaso" data-v="">Empezar</button>${W.previa?'':'<label class="file">Tengo una copia: cargarla<input type="file" id="imp" accept=".json,application/json"></label>'}`;
+  else if(i<=Q.length){const[k,t,O]=Q[i-1];m=`${tramos}<h2 class="grande">${t}</h2>${O?`<div class="opciones${O.length>4?' cortas':''}">${O.map(([v,x])=>`<button data-a="xpaso" data-v="${k}:${v}">${x}</button>`).join('')}</div>`
+    :`<label for="b-peso">Peso en kilos</label><input id="b-peso" class="peso" inputmode="decimal" autocomplete="off" value="${W.peso?kg(W.peso):''}">${W.err?`<p class="bad" role="alert">${W.err}</p>`:''}<p class="dim">Con él calculo lo que comer. Se queda en tu móvil.</p><button class="go" data-a="xpeso">Seguir</button>`}`}
+  else if(i===Q.length+1){const P=plan(),N=P.map(d=>d[0]),c=comida();
+    m=`<div class="slide"><h2 class="grande">Tu plan</h2><div class="nums"><div><b>${W.dias}</b><span>días de ${W.min} min</span></div><div><b>${c.kcal}</b><span>kcal al día</span></div><div><b>${c.p} g</b><span>proteína</span></div></div>
+    ${cuerpos(calientes(P.flatMap(d=>d.slice(1).map(e=>e.name))))}<div class="chips">${N.map(n=>`<span class="ficha">${esc(n)}</span>`).join('')}</div><p class="dim">Las calorías son una estimación de partida con tu peso. Pésate cada semana y te diré si subirlas o bajarlas.</p></div><button class="go" data-a="xcrea">${W.previa?'Seguir viendo':'Usar este plan'}</button>${W.previa?'<p class="dim">Es una muestra: no cambia nada tuyo.</p>':''}`}
+  else{atras=false;const x=horas();m=`<div class="slide"><h2 class="grande">¿Te aviso?</h2><p>El iPhone te avisará los días de entreno, antes de dormir y el domingo con el resumen de tu semana.</p><label for="b-ent">Entreno a las</label><input id="b-ent" type="time" data-hora="entreno" value="${x.entreno}"><label for="b-dor">Me acuesto a las</label><input id="b-dor" type="time" data-hora="dormir" value="${x.dormir}"></div><button class="go" data-a="xavisos">Añadir al calendario</button><button class="link" data-a="xfin">Ahora no</button>`}
+  capa('bienvenida',`${atras||(W.previa&&!i)?`<button class="x" data-a="${i?'xvuelve':'xcierra'}" data-v="bienvenida" aria-label="${i?'Atrás':'Cerrar'}">${i?'‹':'✕'}</button>`:''}${m}`)}
 function bienvenida(previa){W={i:0,previa};paso()}
+function crea(){const c=comida(),dias=+W.dias;
+  plan().forEach(([n,...L],i)=>{const d=uid();L.forEach((e,j)=>put('ex',uid(),{...e,day:d,order:j}));put('days',d,{name:n,order:i,dow:DIAS[dias][i]})});
+  ponObjetivo(W.obj,dias,+W.min);
+  put('body',today(),{...raw.body[today()],w:W.peso});
+  put('state','nutri',{kcal:c.kcal,p:c.p,adj:today()});
+  S.tab='hoy';S.day=null}
 
 // ---------- animaciones: un muñeco que hace el movimiento (dibujo propio)
 // puntos: cabeza, hombro, codo, mano, cadera, rodilla, pie (y r2,p2 para la otra pierna)
@@ -112,6 +132,8 @@ function como(ex,texto){const k=clave(ex.name);capa('como',`<button class="x" da
 const A={xcierra(id){cerrar(id)},xmes(){abrirMes()},xsig(){if(H.i<H.n-1){H.i++;historia()}},xant(){if(H.i){H.i--;historia()}},
   xshare(){const d=H.d;compartir({cifra:String(d.dias),uni:d.dias===1?'entreno':'entrenos',titulo:`Mi ${d.nombre.toLowerCase()}`,stats:[[nf(d.vol),'kg movidos'],[d.series,'series'],[d.estrella?MUS[d.estrella[0]].split(' ')[0]:'—','músculo estrella']],hot:d.hot})},
   xver(){bienvenida(true)},
-  xpaso(v){if(v){const[k,x]=v.split(':');W[k]=x}W.i++;paso()},xvuelve(){W.i--;paso()},
-  xcrea(){cerrar('bienvenida');if(W.previa)return;plan().forEach(([n,...L],i)=>{const d=uid();L.forEach((e,j)=>put('ex',uid(),{...e,day:d,order:j}));put('days',d,{name:n,order:i})});S.tab='hoy';S.day=null;scrollTo(0,0)}};
+  xpaso(v){if(v){const[k,x]=v.split(':');W[k]=x}W.i++;paso()},xvuelve(){W.i--;W.err='';paso()},
+  xpeso(){const v=num($('b-peso').value);if(!(v>=35&&v<=250)){W.err='Escribe un peso entre 35 y 250 kilos.';return paso()}W.err='';W.peso=v;W.i++;paso()},
+  xcrea(){if(!W.previa)crea();W.i++;paso()},
+  xavisos(){if(!W.previa)recordar();A.xfin()},xfin(){cerrar('bienvenida');if(!W.previa)scrollTo(0,0)}};
 return{A,record,encendido,botonMes,bienvenida,como,muneco,clave,claves:Object.keys(M)}};
