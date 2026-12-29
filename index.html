@@ -1073,6 +1073,12 @@ document.addEventListener('input',ev=>{const t=ev.target;C.input(t);
     document.querySelectorAll('input.ws').forEach(x=>{if(x!==t)x.value=d.ws[+x.dataset.s]});
     const g=document.querySelector('[data-a=save]');if(g){g.disabled=!listo(d);g.textContent=etiqueta(d,!porHacer(EXS(S.day),e.sub||e.id))}keep()}
   else if(t.dataset.f)S.form[t.dataset.f]=t.value});
+// iOS (app en pantalla de inicio): al cerrar el teclado, lo fijo (menú inferior) puede quedarse a media pantalla.
+// Se cierra el teclado antes de repintar y se mueve la página 1 px para que Safari recoloque.
+const escribe=el=>el?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select');
+const recoloca=()=>setTimeout(()=>{if(escribe(document.activeElement))return;const x=scrollX,y=scrollY,h=document.body.style.minHeight;document.body.style.minHeight=`${y+innerHeight+2}px`;scrollTo(x,y+1);scrollTo(x,y);document.body.style.minHeight=h},300);
+document.addEventListener('focusout',ev=>{if(escribe(ev.target))recoloca()});
+document.addEventListener('click',ev=>{if(escribe(document.activeElement)&&ev.target.closest('button')){document.activeElement.blur();recoloca()}},true);
 document.addEventListener('change',ev=>{const t=ev.target;C.change(t);
   if(t.id==='foto'){if(t.files[0])nuevaFoto(t.files[0]);return}if(t.id==='fa'||t.id==='fb'){S[t.id]=t.value;render();return}
   if(t.id==='imp'){if(t.files[0])importar(t.files[0])}
