@@ -116,6 +116,22 @@ function dormir(d,L,t,g){if(d!==today()||!g.kcal)return'';const min=faltanMin(),
       if(ops.length&&M-ops[0].k>250)m+='<p>Aun así quedarás por debajo. No te llenes antes de dormir: reparte mejor mañana.</p>'}}
   return m+`<label for="c-dormir">Me acuesto a las</label><input id="c-dormir" type="time" data-cdormir value="${esc(dormirA())}"></div>`}
 
+// ---------- una toma con varios alimentos
+const TOMA={pre:'Antes de entrenar',des:'Desayuno',alm:'Comida',otr:'Merienda',cen:'Cena'};
+const corto=n=>n.replace(/\s*\(.*?\)/g,'');
+function hallazgos(){const q=(S.f.q||'').trim();if(!q)return'';const w=palabras(q),nota=x=>{const a=llano(x.name);return w.filter(t=>a.includes(t)).length};
+  const L=matches().sort((a,b)=>nota(b)-nota(a)).slice(0,8);
+  return`<div class="list desplegable">${L.map(x=>`<button class="it" data-a="ctadd" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span>${x.unit==='g'?`${r0(x.kcal)} kcal por 100 g`:`${r0(x.kcal)} kcal la ración`}</span></button>`).join('')}<button class="it" data-a="cnuevo" data-v="${esc(q)}"><b>No está: crearlo</b><span>Con los datos de su etiqueta</span></button></div>`}
+const parte=a=>{const x=findFood(a.id);return x?per(x,N(a.q)):per({unit:'r'},0)};
+function totalToma(){const d=S.f.d;if(!d.items.length)return'';const T=total(d.items.map(parte));return`<p class="falta" style="margin:0"><b>${r0(T.kcal)}</b> kcal</p><p class="dim" style="margin-top:0">${r0(T.p)} g de proteína, ${r0(T.c)} g de hidratos, ${r0(T.f)} g de grasa</p>`}
+function toma(){const d=S.f.d;
+  return[back('Volver')+'<h1>Montar una toma</h1>',`<label for="c-slot">Qué toma es</label><select id="c-slot" data-ctslot>${Object.entries(TOMA).map(([k,n])=>`<option value="${k}"${d.slot===k?' selected':''}>${n}</option>`).join('')}</select>
+  <label for="c-tq">Añadir alimento</label><input id="c-tq" data-ctq autocomplete="off" placeholder="Escribe: ñoquis, arroz, atún…" value="${esc(S.f.q||'')}"><div id="ctres">${hallazgos()}</div>
+  ${d.items.length?`<div class="list" style="margin-top:12px">${d.items.map((a,i)=>{const x=findFood(a.id);if(!x)return'';return`<div class="ingr"><b>${esc(x.name)}</b><button class="redondo" data-a="ctdel" data-v="${i}" aria-label="Quitar ${esc(x.name)}">${QUITA}</button><input data-ctg="${i}" inputmode="decimal" aria-label="Cantidad de ${esc(x.name)}" value="${esc(a.q)}"><span class="dim">${x.unit==='g'?'gramos':'raciones'}</span></div>`}).join('')}</div>`:'<p class="dim">Añade todo lo que vas a comer. Contará como una sola toma.</p>'}
+  <div id="cttot">${totalToma()}</div>${S.f.err?`<p class="bad" role="alert">${S.f.err}</p>`:''}
+  ${d.items.length?`<button class="go" data-a="ctapunta">Apuntar como ${TOMA[d.slot].toLowerCase()}</button>${mas('guardar','Guardar para repetirla',field('name','Nombre',d.name,''))}`:''}
+  <p><button class="link" data-a="cgotexto">Prefiero escribirlo</button></p>`]}
+
 // ---------- escribir lo que has comido
 const llano=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const palabras=t=>llano(t).replace(/[^a-z0-9ñ% ]/g,' ').split(/\s+/).filter(w=>w&&!/^(de|del|la|el|las|los|al|a|en)$/.test(w)).map(w=>w.length>3?w.replace(/(?<=[lrndz])es$|s$/,''):w);
@@ -341,6 +357,7 @@ function matches(){const F=S.f,norm=s=>String(s).normalize('NFD').replace(/[\u03
 function results(){const L=matches().filter(x=>!S.f.edit||raw.food[x.id]),q=S.f.qty;return L.length?`<div class="list">${L.slice(0,40).map(x=>{const g=x.unit==='g',o=per(x,g?100:q);return`<button class="it" data-a="${g?'cgoprod':S.f.edit?'cgodish':x.txt?'cgorec':'cpick'}" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span class="r">${r0(o.kcal)} kcal</span><span>${r0(o.p)} g de proteína ${g?'por 100 g':''}</span></button>`}).join('')}</div>${L.length>40?`<p class="dim">Hay ${L.length-40} más: escribe para afinar.</p>`:''}`:'<p class="dim">No hay ninguno con ese nombre.</p>'}
 function add(){const F=S.f,rec=FOODS().some(x=>x.src==='recetario');
   return[back()+'<h1>Añadir</h1>',`<input id="c-q" data-cq autocomplete="off" aria-label="Buscar en tus platos y alimentos" placeholder="Buscar comida o plato" value="${esc(F.q||'')}">
+  <button class="go" data-a="cgotoma" style="margin:8px 0">Varios alimentos en una toma</button>
   <div class="vias"><button data-a="cgotexto">Escribir</button><button data-a="cgoscan">Escanear</button><button data-a="cgoquick">A mano</button><button data-a="cgodish">Nuevo plato</button></div>
   <div class="chips" role="group" aria-label="Momento"><button data-a="ccat" data-v="" aria-pressed="${!F.cat}">Todo</button>${Object.entries(CAT).map(([k,t])=>`<button data-a="ccat" data-v="${k}" aria-pressed="${F.cat===k}">${t}</button>`).join('')}</div>
   ${F.edit?'<p class="note">Toca un plato para cambiarlo o borrarlo.</p>':''}<div id="cres">${results()}</div>
@@ -423,7 +440,7 @@ async function importar(file){try{const d=JSON.parse(await file.text()),F=d['sta
 
 const A={
  cday(v){const d=shift(date(),+v);S.cd=d>=today()?null:d;S.del=null},
- cgoback(){const F=S.f;if((F?.v==='rec'&&F.from)||F?.v==='nuevo'||F?.v==='swap'||(F?.v==='dish'&&F.back))return go(F.back||null);go(F&&['prod','scan','quick','dish','rec','texto'].includes(F.v)?{v:'add',qty:1}:null)},
+ cgoback(){const F=S.f;if((F?.v==='rec'&&F.from)||F?.v==='nuevo'||F?.v==='swap'||(F?.v==='dish'&&F.back))return go(F.back||null);go(F&&['prod','scan','quick','dish','rec','texto','toma'].includes(F.v)?{v:'add',qty:1}:null)},
  cgoadd(){go({v:'add',qty:1})},cgoscan(){go({v:'scan',d:{}})},cgoquick(){go({v:'quick',d:{}})},
  cgodish(v){const x=v&&raw.food[v];go({v:'dish',id:v||null,d:x?{cat:x.cat,name:x.name,n:String(x.n||1),ing:(x.ing||[]).map(i=>({...i})),kcal:String(x.kcal),p:String(x.p),c:String(x.c),f:String(x.f)}:{name:'',n:'1',ing:[]}})},
  cgogoal(){const g=nutri();go({v:'goal',d:{kcal:g.kcal||'',p:g.p||'',fase:g.fase,split:g.split}})},
@@ -473,6 +490,13 @@ const A={
  cingdel(v){S.f.d.ing.splice(+v,1)},
  cdsave(){const F=S.f,d=F.d,o=dishTotals(d);F.err=!d.name.trim()?'Ponle nombre.':!(N(d.n)>0)?'Pon cuántas raciones salen.':!o.kcal?'Faltan ingredientes o las calorías.':'';if(F.err)return;
   const id=F.id||uid();put('food',id,{...raw.food[id],...(d.cat?{cat:d.cat}:{}),name:d.name.trim(),unit:'r',...o,n:N(d.n),ing:d.ing,src:raw.food[id]?.src||'propio',editado:true,used:Date.now()});toast('✓ Plato guardado');go(F.back||{v:'add',qty:1})},
+ cgotoma(){const h=new Date().getHours();go({v:'toma',q:'',d:{slot:h<11?'des':h<17?'alm':h<20?'otr':'cen',items:[],name:''}})},
+ ctadd(v){const x=findFood(v);S.f.d.items.push({id:v,q:x.unit==='g'?String(x.last||x.ug||100):'1'});S.f.q='';S.f.err=''},
+ ctdel(v){S.f.d.items.splice(+v,1)},
+ ctapunta(){const d=S.f.d,I=d.items.filter(a=>findFood(a.id)&&N(a.q)>0);S.f.err=I.length?'':'Pon la cantidad de cada alimento.';if(S.f.err)return;
+  const T=total(I.map(parte)),nombre=d.name.trim();let id=null;
+  if(nombre){id=uid();put('food',id,{name:nombre,unit:'r',n:1,cat:d.slot,...T,ing:I.flatMap(a=>{const x=findFood(a.id);return x.unit==='g'?[{name:x.name,g:String(a.q),kcal:x.kcal,p:x.p,c:x.c,f:x.f}]:[]}),src:'propio',editado:true,used:Date.now()})}
+  addLog({id,name:nombre||I.map(a=>corto(findFood(a.id).name)).join(' y '),unit:'r',cat:d.slot,...T},1);go(null)},
  cgotexto(){go({v:'texto',d:{txt:'',name:''}})},
  cnuevo(v){const P=S.f;go({v:'nuevo',d:{name:v[0].toUpperCase()+v.slice(1),kcal:'',p:'',c:'',f:''},back:P})},
  calta(){const d=S.f.d;S.f.err=!d.name.trim()?'Ponle nombre.':num(d.kcal)==null?'Pon las calorías por 100 g.':'';if(S.f.err)return;put('food',uid(),{name:d.name.trim(),unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f),src:'propio',editado:true,used:Date.now()});toast('✓ Alimento guardado');go({...S.f.back,err:'',seguro:false})},
@@ -490,13 +514,15 @@ const A={
 };
 const $=id=>document.getElementById(id);
 return{A,importar,protHoy(){const d=today();return{p:total(logs(d)).p,g:goal(d).p}},
-  view(){return({add,prod,dish,quick,goal:goals,scan,rec:receta,texto:escribir,nuevo,swap:cambio,plan:calendarioComidas,shop:listaCompra})[S.f?.v]?.()??dia()},
+  view(){return({add,prod,dish,quick,goal:goals,scan,rec:receta,texto:escribir,toma,nuevo,swap:cambio,plan:calendarioComidas,shop:listaCompra})[S.f?.v]?.()??dia()},
   cumplido,resumenNutri,diaNutri,
   after(){if(S.tab==='com')celebra();if(S.tab==='com'&&S.f?.v==='scan')camera();else stop()},
   input(t){const F=S.f;
     if(t.dataset.cq!==undefined){F.q=t.value;$('cres').innerHTML=results()}
     else if(t.dataset.coq!==undefined){F.q=t.value;$('cores').innerHTML=opciones()}
     else if(t.dataset.crq!==undefined){F.rq=t.value;$('crres').innerHTML=hallados()}
+    else if(t.dataset.ctq!==undefined){F.q=t.value;$('ctres').innerHTML=hallazgos()}
+    else if(t.dataset.ctg!==undefined){F.d.items[t.dataset.ctg].q=t.value;$('cttot').innerHTML=totalToma()}
     else if(t.dataset.ctxt!==undefined){F.d.txt=t.value;F.seguro=false;$('cent').innerHTML=entendido()}
     else if(t.dataset.ciq!==undefined){F.iq=t.value;$('cing').innerHTML=ingList()}
     else if(t.dataset.cg!==undefined){F.d.ing[t.dataset.cg].g=t.value;$('cprev').innerHTML=prevDish()}
@@ -504,6 +530,7 @@ return{A,importar,protHoy(){const d=today();return{p:total(logs(d)).p,g:goal(d).
       if(F.v==='dish')$('cprev').innerHTML=prevDish();
       if(F.v==='prod'){const o=per({unit:'g',kcal:N(F.d.kcal),p:N(F.d.p),c:0,f:0},N(F.d.g));$('cprev').innerHTML=`<b>${r0(o.kcal)} kcal · ${r0(o.p)} g de proteína</b>`}}},
   change(t){if(t.id==='cimp'&&t.files[0])importar(t.files[0]);
+    else if(t.dataset.ctslot!==undefined){S.f.d.slot=t.value;render()}
     else if(t.dataset.cdormir!==undefined&&t.value){put('state','dormir',{h:t.value});render()}}
 };
 }
