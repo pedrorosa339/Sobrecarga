@@ -10,7 +10,8 @@ const date=()=>S.cd||today(),nutri=()=>raw.state.nutri||{};
 const FOODS=()=>Object.entries(raw.food).map(([id,x])=>({id,...x}));
 // productos de Mercadona (Open Food Facts, licencia ODbL), los más escaneados primero
 let MERCA=[];
-fetch('mercadona.json').then(r=>r.json()).then(L=>{MERCA=L.map(([code,name,ug,kcal,p,c,f])=>({id:'merca'+code,name:name+' (Mercadona)',ug,unit:'g',kcal,p,c,f,src:'usda',merca:true}))}).catch(()=>{});
+const envasados=(f,marca)=>fetch(f).then(r=>r.json()).then(L=>{MERCA=MERCA.concat(L.map(([code,name,ug,kcal,p,c,f])=>({id:'merca'+code,name:name+marca,ug,unit:'g',kcal,p,c,f,src:'usda',merca:true})))}).catch(()=>{});
+envasados('mercadona.json',' (Mercadona)');envasados('super.json','');
 // platos (una ración) y tomas habituales, calculados con la base
 let PLATOS=[],IDEAS=[];
 fetch('platos.json').then(r=>r.json()).then(J=>{const por=n=>FRESCOS.find(f=>f.name===n),slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-');
