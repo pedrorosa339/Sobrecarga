@@ -82,7 +82,7 @@ function dia(){if(date()===today()&&!raw.state['menu-'+today()]&&nutri().fase)ge
   if(!hayPlan)m+=sugerencias(d,L);
   m+=`<button class="go" data-a="cgoadd">Añadir ${L.length||hayPlan?'otra cosa':'comida'}</button>`;
   const noche=dormir(d,L,t,g);
-  if(noche)m+=estadoDia(d)?.ok||t.kcal>g.kcal*1.1?noche:mas('noche',`Antes de dormir: te faltan ${r0(Math.max(0,g.kcal-t.kcal))} kcal`,noche);
+  if(noche)m+=estadoDia(d)?.ok||t.kcal>g.kcal*1.1?noche:mas('noche',faltanMin()<=240?'Antes de dormir':'Cómo llegar a tu objetivo',noche);
   if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();if(a.d)m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p><div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${g.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${g.kcal}</button></div></div>`}
   m+=mas('tipo',`Tipo de día: ${TIPO[tipo].toLowerCase()}`,`<div class="opt" role="group" aria-label="Tipo de día">${Object.entries(TIPO).map(([k,n])=>`<button data-a="ctipo" data-v="${k}" aria-pressed="${tipo===k}">${n}</button>`).join('')}</div>${extra(d)?`<p class="dim">${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}`);
   m+=mas('supl','Suplementos',suplementos(d));
@@ -99,22 +99,35 @@ const TOMAS=[['Batido gainer casero',[['leche',300],['whey',25],['avena',60],['p
 const macros=t=>t[1].reduce((o,[k,g])=>{const i=I[k];COLS.forEach((c,n)=>o[c]+=i[n+1]*g/100);return o},{kcal:0,p:0,c:0,f:0});
 const dormirA=()=>raw.state.dormir?.h||'22:30';
 function faltanMin(){const n=new Date(),[h,m]=dormirA().split(':').map(Number),b=new Date(n);b.setHours(h,m,0,0);if(h<12&&n.getHours()>=12)b.setDate(b.getDate()+1);return Math.round((b-n)/6e4)}
+const CORTO={leche:'leche',whey:'whey',avena:'avena',platano:'plátano',skyr:'skyr',miel:'miel',choco:'chocolate',cacao:'cacao',nueces:'nueces',pan:'pan integral',pavo:'pavo',aceite:'aceite',batido:'queso batido'};
+// las mejores tomas para un hueco de M kcal y P g de proteína
+function tomas(M,P,tope,n,cacao){const obj=Math.max(150,Math.min(M,tope));
+  return TOMAS.map((o,i)=>{if(o[2]&&!cacao)return null;const b=macros(o);let best;for(const q of[.75,1,1.25,1.5]){const k=q*b.kcal;if(k>Math.min(tope,obj+120))continue;
+    const v=Math.abs(k-obj)/obj+Math.max(0,P-q*b.p)/Math.max(P,20)*.7;if(!best||v<best.v)best={i,q,v,o,k,p:q*b.p}}return best}).filter(Boolean).sort((a,b)=>a.v-b.v).slice(0,n)}
+const filaToma=a=>`<div class="comida"><div class="que"><b>${a.o[0]}</b><span>${r0(a.k)} kcal, ${r0(a.p)} g prot</span><span>${a.o[1].map(([k,g])=>`${Math.round(g*a.q/5)*5} g ${CORTO[k]}`).join(' · ')}</span></div><button class="redondo si" data-a="ctomar" data-v="${a.i}:${a.q}" aria-label="Apuntar ${a.o[0]}">${MASI}</button></div>`;
+// comidas del plan que aún no has apuntado
+const pendientes=(d,L,claves)=>claves.map(k=>{const e=menu(d)[k],x=e&&raw.food[e.id];return x&&!L.some(l=>l.slot===k)?{k,x,kcal:e.q*x.kcal,p:e.q*x.p}:null}).filter(Boolean);
+const lista=a=>a.length>1?`${a.slice(0,-1).join(', ')} y ${a.at(-1)}`:a[0];
 function dormir(d,L,t,g){if(d!==today()||!g.kcal)return'';const min=faltanMin(),R=g.kcal-t.kcal,Rp=Math.max(0,g.p-t.p);
   if(estadoDia(d)?.ok)return`<div class="card"><p><b>✅ Meta de hoy cumplida.</b> Racha: ${racha()} ${racha()===1?'día':'días'}.</p></div>`;
   if(t.kcal>g.kcal*1.1)return`<div class="card"><p><b>Hoy te has pasado unas ${r0(-R)} kcal.</b> Mañana sigue el plan normal.</p></div>`;
-  const reloj=min<=0?'Ya es tu hora de dormir':`Quedan ${min>=60?`${Math.floor(min/60)} h ${min%60} min`:`${min} min`} para dormir`;
-  let m=`<div class="card"><p><b>${reloj}.</b> Te faltan ${r0(Math.max(0,R))} kcal y ${r0(Rp)} g de proteína.</p>`;
-  if(min<=0)m+='<p>Mejor acuéstate. Un día por debajo no cambia nada.</p>';
-  else if(R<150&&Rp<20)m+='<p>Vas prácticamente en la meta.</p>';
-  else{const e=menu(d).cen,x=e&&raw.food[e.id];let M=R,P=Rp;
-    if(x&&min>=90&&!L.some(l=>l.slot==='cen')){M-=e.q*x.kcal;P=Math.max(0,P-e.q*x.p);
-      m+=`<p>Si aún no has cenado, empieza por tu cena: <b>${esc(x.name)}</b> (${r0(e.q*x.kcal)} kcal). ${M>150?`Después te faltarían ${r0(M)} kcal.`:'Con eso llegas.'}</p><p><button data-a="cplog" data-v="cen">Apuntar la cena</button></p>`}
-    if(M>=100||P>=20){const tope=min<60?250:min<150?450:700,obj=Math.max(150,Math.min(M,tope));
-      const ops=TOMAS.map((o,i)=>{if(o[2]&&min<180)return null;const b=macros(o);let best;for(const q of[.75,1,1.25,1.5]){const k=q*b.kcal;if(k>Math.min(tope,obj+120))continue;
-          const v=Math.abs(k-obj)/obj+Math.max(0,P-q*b.p)/Math.max(P,20)*.7;if(!best||v<best.v)best={i,q,v,o,k,p:q*b.p}}return best}).filter(Boolean).sort((a,b)=>a.v-b.v).slice(0,3);
-      m+=`<p class="dim">${min<60?'Falta poco: algo ligero y fácil de digerir.':min<150?'Mejor un batido o algo de poco volumen.':'Te da tiempo a algo más completo.'}</p>`+ops.map(a=>`<div style="margin:0 0 12px"><p style="margin:0 0 6px"><b>${a.o[0]}</b> · ${r0(a.k)} kcal · ${r0(a.p)} g prot<br><span class="dim">${a.o[1].map(([k,n])=>`${Math.round(n*a.q/5)*5||Math.round(n*a.q)} g de ${I[k][0]}`).join(', ')}${a.o[2]?'. Lleva algo de cafeína':''}</span></p><button data-a="ctomar" data-v="${a.i}:${a.q}">Apuntar</button></div>`).join('');
-      if(ops.length&&M-ops[0].k>250)m+='<p>Aun así quedarás por debajo. No te llenes antes de dormir: reparte mejor mañana.</p>'}}
-  return m+`<label for="c-dormir">Me acuesto a las</label><input id="c-dormir" type="time" data-cdormir value="${esc(dormirA())}"></div>`}
+  const noche=min<=240,plan=pendientes(d,L,noche?['otr','cen']:Object.keys(SLOT)),M=R-plan.reduce((a,x)=>a+x.kcal,0),P=Math.max(0,Rp-plan.reduce((a,x)=>a+x.p,0));
+  const horas=min>=60?`${Math.floor(min/60)} h ${min%60?`${min%60} min`:''}`:`${min} min`;
+  let m='',filas=[];
+  if(min<=0)m=`<p class="aviso"><b>Ya es tu hora de dormir.</b> Un día por debajo no cambia nada.</p>`;
+  else{
+    const nombres=lista(plan.map(x=>x.k==='des'?hueco('des',d).toLowerCase():SLOT[x.k][0].toLowerCase()));
+    const cabeza=noche?`Quedan ${horas} para dormir.`:'';
+    if(R<150&&Rp<20)m=`<p><b>${cabeza}</b> Vas prácticamente en la meta.</p>`;
+    else if(plan.length&&M<150&&P<20)m=`<p><b>${cabeza}</b> Con ${noche?'':'lo planificado: '}${nombres} llegas a tu objetivo. No añadas nada más.</p>`;
+    else{m=`<p><b>${cabeza}</b> ${plan.length?`Con ${nombres} te ${M>=0?'faltarán':'sobrarán'} <b>${r0(Math.abs(M))} kcal</b>${P>=1?` y ${r0(P)} g de proteína`:''}.`:`Te faltan <b>${r0(Math.max(0,R))} kcal</b> y ${r0(Rp)} g de proteína.`}</p>`;
+      const tope=min<60?250:min<150?450:700;
+      filas=tomas(Math.max(M,0),P,tope,noche?3:2,min>=180);
+      if(noche&&min<60)m+='<p class="dim">Falta poco: algo ligero.</p>';
+      if(filas.length){m+=`<p class="dim">${noche?'Elige una:':'Para completar, una de estas:'}</p>`+filas.map(filaToma).join('');
+        if(noche&&M-filas[0].k>250)m+='<p class="dim">Aun así quedarás por debajo. No te llenes antes de dormir.</p>';
+        if(filas.some(a=>a.o[2]))m+='<p class="dim">El cacao y el chocolate llevan algo de cafeína.</p>'}}}
+  return`<div class="card">${m}<div class="row sp"><label for="c-dormir" style="margin:0">Me acuesto a las</label><input id="c-dormir" type="time" data-cdormir value="${esc(dormirA())}" style="width:auto"></div></div>`}
 
 // ---------- una toma con varios alimentos
 const TOMA={pre:'Antes de entrenar',des:'Desayuno',alm:'Comida',otr:'Merienda',cen:'Cena'};
