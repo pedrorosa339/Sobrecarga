@@ -1186,7 +1186,19 @@ document.addEventListener('change',ev=>{const t=ev.target;C.change(t);
   else if(t.dataset.dn&&t.value.trim()){put('days',t.dataset.dn,{...raw.days[t.dataset.dn],name:t.value.trim()});late=true}});
 document.addEventListener('toggle',e=>{const x=e.target.dataset?.mas;if(x)S.mas=e.target.open?x:null},true);
 const ro=new ResizeObserver(chart);ro.observe(document.body);
-async function start(d){if(d?.tab)S={...S,...d};apply();render();
+// cambio pedido el 29-12-2026: el jalón de este plan es agarre neutro, también el apuntado ese día.
+// El historial de agarre inverso anterior se queda con su nombre y no cuenta para el neutro.
+function jalonNeutro(){const inv='Jalón agarre inverso',neu='Jalón agarre neutro';
+  if(raw.state['mig-neutro']||raw.ex.qB0?.name!==inv)return;
+  const E=Object.entries(raw.ex),cambia=E.filter(([id,e])=>e.name===inv&&!/^g\d/.test(id)).map(([id])=>id),
+    todos=[...cambia,...E.filter(([,e])=>e.name===neu).map(([id])=>id)];
+  for(const id of todos){const e=raw.ex[id],otros=todos.filter(x=>x!==id);
+    put('ex',id,{...e,name:neu,h:cambia.includes(id)?otros:[...new Set([...(e.h||[]),...otros])]})}
+  for(const[k,s]of Object.entries(raw.ses)){if(s.date<'2026-12-29')continue;let toca=false;
+    const F=Object.fromEntries(Object.entries(s.e||{}).map(([id,x])=>x.name===inv&&cambia.includes(id)?(toca=true,[id,{...x,name:neu}]):[id,x]));
+    if(toca)put('ses',k,{...s,e:F})}
+  S.draft={};LS.set('sp-draft',{});put('state','mig-neutro',{ok:today()})}
+async function start(d){if(d?.tab)S={...S,...d};apply();jalonNeutro();render();
   ready=true;render();navigator.storage?.persist?.();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 start();
