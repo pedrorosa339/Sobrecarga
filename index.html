@@ -205,6 +205,7 @@ body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}#rest{bottom:calc(
 @media (prefers-reduced-motion:reduce){.capa *{animation:none!important}.confeti{display:none}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 .ingr{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;gap:8px 10px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}.ingr b{grid-column:1/3}.ingr button{grid-column:3;grid-row:1/3}.ingr input{grid-column:1;grid-row:2}.ingr span{grid-column:2;grid-row:2;font-size:14px}.list>.ingr:last-child{border-bottom:0}
+@media (max-width:350px){.opt{gap:5px}.opt button{padding-left:2px;padding-right:2px;font-size:13px;min-width:0}.anillos3{gap:6px}.anillo{min-width:0;padding:0}.anillo svg{width:100%;max-width:88px}}
 </style></head><body>
 <div id="app"><header><div class="w"><h1>LiftBoom</h1></div></header></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -316,7 +317,13 @@ function SESS(d,f=date()){const L=EXS(d),o=obj(),prisa=raw.state['prisa-'+f]?.mi
 const grupo=n=>{const t=sinTildes(n);return/abdomen|lumbar|plancha|pallof|bicho|perro|crunch/.test(t)?'core':/prensa|cuadriceps|femoral|gemelo|hip thrust|peso muerto|abducc|sentadilla|zancada|puente/.test(t)?'pierna':/jalon|remo|curl|posterior|rotacion externa|dominad|face/.test(t)?'tiron':'empuje'};
 const rotacion=()=>DAYS().filter(d=>!d.off);
 // reparte los mismos ejercicios (con su historial) en otro número de días; devuelve los cambios sin aplicarlos
-function reorganiza(n){const o=obj(),base=o?.base||{n:rotacion().length,dias:rotacion().map(d=>d.id),ex:Object.fromEntries(rotacion().flatMap(d=>EXS(d.id).map(e=>[e.id,[d.id,e.order]])))};
+// reparto original: si estás en él, se lee de la rutina tal como está; si no, se suma lo añadido después
+function original(){const o=obj(),R=rotacion(),foto=D=>Object.fromEntries(D.flatMap(d=>EXS(d.id).map(e=>[e.id,[d.id,e.order]])));
+  if(!o?.base||o.dias===o.base.n)return{n:R.length,dias:R.map(d=>d.id),ex:foto(R)};
+  const dias=[...o.base.dias.filter(id=>raw.days[id]),...R.filter(d=>!d.id.startsWith('obj')&&!o.base.dias.includes(d.id)).map(d=>d.id)],ex={...o.base.ex};
+  for(const d of R)EXS(d.id).forEach((e,i)=>{if(!ex[e.id])ex[e.id]=[d.id.startsWith('obj')?dias[0]:d.id,900+i]});
+  return{n:o.base.n,dias,ex}}
+function reorganiza(n){const base=original();
   const pool=base.dias.flatMap(d=>Object.entries(base.ex).filter(([id,v])=>v[0]===d&&raw.ex[id]).sort((a,b)=>a[1][1]-b[1][1]).map(([id,v],i)=>({id,pos:i,dia:d,...raw.ex[id]})));
   if(n===base.n)return{base,dias:base.dias.map(id=>({id,nombre:raw.days[id]?.name,L:pool.filter(e=>e.dia===id),propio:true}))};
   const nombres={2:['Cuerpo entero A','Cuerpo entero B'],3:['Cuerpo entero A','Cuerpo entero B','Cuerpo entero C'],4:['Empuje A','Tirón A','Empuje B','Tirón B'],5:[],6:['Empuje 1','Tirón 1','Pierna 1','Empuje 2','Tirón 2','Pierna 2']}[n],
@@ -361,7 +368,7 @@ function objetivo(){const o=obj(),F=S.fo||(S.fo={o:o?.o||'Recomposición',n:o?.d
   <h3>Minutos por sesión</h3><div class="opt cinco">${MINUTOS.map(v=>opc('min',v,v)).join('')}</div>
   <div class="card"><h3>Así quedaría</h3><p>${series} series a la semana${x?`, ${x.kcal} kcal y ${x.p} g de proteína al día`:''}.</p>${series<deseadas-3?`<p class="dim">Con ese tiempo no caben las ${deseadas} series del objetivo: se mantienen los primeros ejercicios de cada día.</p>`:''}
   ${dias.map(({d,L})=>`<details class="plegable objdia"><summary><span><b>${esc(d.nombre||'')}</b><small>${sum(L.map(e=>e.sets))} series, ${L.length} ejercicios</small></span></summary><div>${L.map(e=>`<p class="row sp"><span>${esc(e.name)}</span><span>${e.sets} × ${e.lo} a ${e.hi}</span></p>`).join('')}</div></details>`).join('')}</div>
-  <button class="go" data-a="foapply">Aplicar</button><p class="dim">No se borra nada: tus ejercicios, pesos e historial se conservan y puedes volver atrás cuando quieras.</p>`]}
+  ${series?'<button class="go" data-a="foapply">Aplicar</button>':'<p class="note">Añade ejercicios en Rutina para poder aplicar un objetivo.</p>'}<p class="dim">No se borra nada: tus ejercicios, pesos e historial se conservan y puedes volver atrás cuando quieras.</p>`]}
 function rx(ex){let p=plan(ex,hist(ex.id,date()),date(),raw.state.plan?.from);if(cur()?cur().deload:dlOn(date()))p=light(ex,p);
   const P=raw.state.plan;if(P?.rampa&&ex.sets>=3&&days(P.from,date())<P.rampa*7)p={...p,t:p.t.slice(0,ex.sets-1)};
   const n=ex.z?dolorDe(ex.z,date()):0;
