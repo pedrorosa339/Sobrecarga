@@ -1,5 +1,5 @@
 // Guarda la app para que abra sin conexión. Red primero para recibir cambios.
-const C='sobrecarga-v46';
+const C='sobrecarga-v47';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','comida.js','extras.js','metas.js','cuerpo.js','vendor/geist.woff2','mercadona.json','platos.json','super.json','platos.json','manifest.webmanifest','icon-180.png','icon-512.png'])))});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||r.url.startsWith('https://api.github.com/'))return;
