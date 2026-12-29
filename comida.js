@@ -44,7 +44,7 @@ function resumenNutri(){const l=shift(today(),-wd(today())),F=Array.from({length
   const media=k=>r0(H.reduce((a,e)=>a+e[k],0)/H.length);
   return`<div class="card"><h3>Nutrición esta semana</h3><div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px">${F.map((d,i)=>`<div><span class="dim">${'LMXJVSD'[i]}</span><br><span aria-label="${E[i]?E[i].ok?'cumplido':'sin cumplir':'sin datos'}" style="font-size:20px">${E[i]?E[i].ok?'✅':'◐':'·'}</span></div>`).join('')}</div>
   <p><b>${E.filter(e=>e?.ok).length} de ${H.length}</b> días apuntados con la meta cumplida.${H.length?` Media: ${media('kcal')} kcal y ${media('p')} g de proteína.`:''}</p><p class="dim">Racha: ${racha()} · En total: ${tot} ${tot===1?'día':'días'}.</p></div>`}
-function addLog(x,q){const id=uid();put('log',id,{date:date(),ts:Date.now(),name:x.name,qty:q,unit:x.unit,food:x.id||null,...(x.items?{items:x.items}:{}),...(x.cat?{slot:x.cat}:{}),...per(x,q)});
+function addLog(x,q){const id=uid();put('log',id,{date:date(),ts:x.ts||Date.now(),name:x.name,qty:q,unit:x.unit,food:x.id||null,...(x.items?{items:x.items}:{}),...(x.cat?{slot:x.cat}:{}),...per(x,q)});
   if(x.id&&raw.food[x.id])put('food',x.id,{...raw.food[x.id],used:Date.now(),...(x.unit==='g'?{last:q}:{})});toast(`✓ ${x.name} apuntado`);anota(date());celebra()}
 
 // ---------- vista del día
@@ -74,7 +74,7 @@ function resumen(t,g){if(!g.kcal)return`<div class="resumen"><p>Pon tus objetivo
   const q=g.kcal-t.kcal,barra=(n,v,m,u,cls)=>`<div class="macro ${cls}"><div class="row sp"><span>${n}</span><span><b>${r0(v)}</b> de ${r0(m)} ${u}</span></div><div class="bar"><i style="width:${m?Math.min(100,v/m*100):0}%"></i></div></div>`;
   return`<div class="resumen"><p class="falta"><b>${r0(Math.abs(q))}</b> ${q>=0?'kcal te quedan':'kcal de más'}</p>${barra('Calorías',t.kcal,g.kcal,'kcal','')}${g.p?barra('Proteína',t.p,g.p,'g','prot'):''}<p class="dim">Hidratos ${r0(t.c)} g, grasa ${r0(t.f)} g</p></div>`}
 // una fila por comida: hecha, planeada o apuntada aparte
-function filaHecha(x){return`<div class="comida hecha"><span class="marca">${HECHO}</span><div class="que"><small>${SLOT[x.slot]?hueco(x.slot,x.date):'Además'}</small><b>${esc(x.name)}</b><span>${r0(x.kcal)} kcal, ${r0(x.p)} g prot</span></div>
+function filaHecha(x){return`<div class="comida hecha"><span class="marca">${HECHO}</span><button class="que" data-a="ceditar" data-v="${esc(x.id)}" aria-label="Cambiar cantidades de ${esc(x.name)}"><small>${SLOT[x.slot]?hueco(x.slot,x.date):'Además'}</small><b>${esc(x.name)}</b><span>${r0(x.kcal)} kcal, ${r0(x.p)} g prot</span></button>
   ${S.del===x.id?`<button class="link bad" data-a="cdel" data-v="${esc(x.id)}">¿Quitar?</button>`:`<button class="redondo" data-a="cdel" data-v="${esc(x.id)}" aria-label="Quitar ${esc(x.name)}">${QUITA}</button>`}</div>`}
 function filaPlan(d,k,apuntar){const e=menu(d)[k],x=e&&raw.food[e.id];if(!x)return'';const sobra=x.n>1&&seguidos(d,k,e.id)>0;
   return`<div class="comida"><button class="que" data-a="cprec" data-v="${k}"><small>${hueco(k,d)}</small><b>${esc(x.name)}</b><span>${r0(e.q*x.kcal)} kcal, ${r0(e.q*x.p)} g prot${e.q!==1?`, ${amount(e.q,'r')}`:''}${sobra?', ya cocinado':''}</span></button>
@@ -177,7 +177,7 @@ function sugeridos(){const F=S.f,q=(F.q||'').trim();
   if(L.length||I.length)h+=enLista(L.map(x=>filaAlimento(x,racion(x))).join('')+I.map(filaIdea).join(''));
   if(!h)h='<p class="dim">No lo encuentro.</p>';
   return h+(frase(q)?'':`<p><button class="link" data-a="cnuevo" data-v="${esc(q)}">No está: crearlo con su etiqueta</button></p>`)}
-function totalCesta(){const T=total(cesta().map(parte));return`Apuntar ${r0(T.kcal)} kcal, ${r0(T.p)} g prot`}
+function totalCesta(){const T=total(cesta().map(parte));return`${S.f.reemplaza?'Guardar':'Apuntar'} ${r0(T.kcal)} kcal, ${r0(T.p)} g prot`}
 function plato(){const I=cesta();if(!I.length)return'';const c=cuenta();
   return`<div class="list" style="margin-top:12px">${I.map((a,i)=>{const x=de(a);if(!x)return'';return`<div class="ingr"><b>${esc(x.name)}</b><button class="redondo" data-a="ctdel" data-v="${i}" aria-label="Quitar ${esc(x.name)}">${QUITA}</button><input data-ctg="${i}" inputmode="decimal" aria-label="Cantidad de ${esc(x.name)}" value="${esc(a.q)}"><span class="dim">${x.unit==='g'?'gramos':'raciones'}</span>${conPartes(x)?`<button class="link" data-a="ctpartes" data-v="${i}">Cambiar ingredientes</button>`:''}</div>`}).join('')}</div>
   <button class="go" data-a="ctapunta" id="cttot" style="margin:12px 0 8px">${totalCesta()}</button>
@@ -494,7 +494,7 @@ async function importar(file){try{const d=JSON.parse(await file.text()),F=d['sta
 
 const A={
  cday(v){const d=shift(date(),+v);S.cd=d>=today()?null:d;S.del=null},
- cgoback(){const F=S.f;if((F?.v==='rec'&&F.from)||F?.v==='nuevo'||F?.v==='swap'||(F?.v==='dish'&&F.back))return go(F.back||null);go(F&&['prod','scan','quick','dish','rec','texto'].includes(F.v)?{v:'add',qty:1}:null)},
+ cgoback(){const F=S.f;if((F?.v==='add'&&F.back)||(F?.v==='rec'&&F.from)||F?.v==='nuevo'||F?.v==='swap'||(F?.v==='dish'&&F.back))return go(F.back||null);go(F&&['prod','scan','quick','dish','rec','texto'].includes(F.v)?{v:'add',qty:1}:null)},
  cgoadd(){go({v:'add',qty:1})},cgoscan(){go({v:'scan',d:{}})},cgoquick(){go({v:'quick',d:{}})},
  cgodish(v){const x=v&&raw.food[v];go({v:'dish',id:v||null,d:x?{cat:x.cat,name:x.name,n:String(x.n||1),ing:(x.ing||[]).map(i=>({...i})),kcal:String(x.kcal),p:String(x.p),c:String(x.c),f:String(x.f)}:{name:'',n:'1',ing:[]}})},
  cgogoal(){const g=nutri();go({v:'goal',d:{kcal:g.kcal||'',p:g.p||'',fase:g.fase,split:g.split}})},
@@ -532,7 +532,11 @@ const A={
  cprec(v){const P=S.f?.v==='plan'?S.f:null,d=P?P.d:date(),e=menu(d)[v];go({v:'rec',id:e.id,qty:e.q,from:d,k:v,back:P})},
  cajustar(){const F=S.f,x=findFood(F.id);ajustar(partes(x,F.qty),x.name,F.k||x.cat||'')},
  ctomar(v){const[i,q]=v.split(':'),o=TOMAS[+i];ajustar(o[1].map(([k,g])=>{const[n,kcal,p,c,f]=I[k];return{x:{name:n[0].toUpperCase()+n.slice(1),unit:'g',kcal,p,c,f},q:String(Math.round(g*q/5)*5)}}),o[0],'')},
- cplog(v){const e=menu(date())[v];addLog({...findFood(e.id),cat:v},e.q)},
+ cplog(v){const P=S.f?.v==='plan'?S.f:null,e=menu(date())[v],x=findFood(e.id);ajustar(conPartes(x)?partes(x,e.q):[{id:e.id,q:String(e.q)}],x.name,v);S.f.back=P},
+ // lo ya apuntado se vuelve a abrir con sus cantidades
+ ceditar(v){const l=raw.log[v];if(!l)return;const x=l.food&&findFood(l.food);
+  const items=l.items?l.items.map(i=>({...i,q:String(i.q)})):x?(conPartes(x)?partes(x,l.qty):[{id:x.id,q:String(l.qty)}]):[{x:{name:l.name,unit:'r',kcal:l.kcal,p:l.p,c:l.c,f:l.f},q:'1'}];
+  ajustar(items,l.name,l.slot||'');S.f.reemplaza=v;S.f.ts=l.ts},
  cweek(v){const w=[...semana()],o=['ent','fun','des'];w[v]=o[(o.indexOf(w[v])+1)%3];put('state','semana',{d:w})},
  cfase(v){const x=raw.state.fases.lista.find(f=>f.fase===v);Object.assign(S.f.d,{fase:v,kcal:x.kcal,p:x.p})},
  csplit(){S.f.d.split=!S.f.d.split},
@@ -553,10 +557,11 @@ const A={
  ctpartes(v){const a=cesta()[v];S.f.nombre=cesta().length>1?null:de(a).name;cesta().splice(+v,1,...partes(de(a),N(a.q)||1))},
  ctdel(v){S.f.nombre=null;cesta().splice(+v,1)},ctodos(){S.f.todos=!S.f.todos;S.f.cat='';S.f.q=''},
  ctapunta(){const I=cesta().filter(a=>de(a)&&N(a.q)>0),slot=cuenta();S.f.err=I.length?'':'Pon la cantidad.';if(S.f.err)return;
-  if(I.length===1&&!I[0].x){const x=de(I[0]);addLog({...x,cat:slot},N(I[0].q))}
-  else{const T=total(I.map(parte));addLog({id:null,name:S.f.nombre||I.map(a=>corto(de(a).name)).join(', ').replace(/, ([^,]*)$/,' y $1'),unit:'r',cat:slot,items:I.map(a=>a.x?{x:a.x,q:N(a.q)}:{id:a.id,q:N(a.q)}),...T},1);
+  const{ts,reemplaza,back}=S.f;if(reemplaza)put('log',reemplaza,null);
+  if(I.length===1&&!I[0].x){const x=de(I[0]);addLog({...x,cat:slot,ts},N(I[0].q))}
+  else{const T=total(I.map(parte));addLog({ts,id:null,name:S.f.nombre||I.map(a=>corto(de(a).name)).join(', ').replace(/, ([^,]*)$/,' y $1'),unit:'r',cat:slot,items:I.map(a=>a.x?{x:a.x,q:N(a.q)}:{id:a.id,q:N(a.q)}),...T},1);
     for(const a of I){const x=de(a);if(raw.food[a.id]&&x.unit==='g')put('food',a.id,{...raw.food[a.id],last:N(a.q),used:Date.now()})}}
-  go(null)},
+  go(back||null)},
  cgotexto(){go({v:'texto',d:{txt:'',name:''}})},
  cnuevo(v){const P=S.f;go({v:'nuevo',d:{name:v[0].toUpperCase()+v.slice(1),kcal:'',p:'',c:'',f:''},back:P})},
  calta(){const d=S.f.d;S.f.err=!d.name.trim()?'Ponle nombre.':num(d.kcal)==null?'Pon las calorías por 100 g.':'';if(S.f.err)return;put('food',uid(),{name:d.name.trim(),unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f),src:'propio',editado:true,used:Date.now()});toast('✓ Alimento guardado');go({...S.f.back,err:'',seguro:false})},
