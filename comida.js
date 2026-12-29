@@ -381,10 +381,10 @@ function add(){const F=S.f,rec=FOODS().some(x=>x.src==='recetario');
 
 // ---------- producto (por 100 g)
 function prod(){const F=S.f,d=F.d,o=per({unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f)},N(d.g));
-  return[back('Volver')+`<h1>${F.code&&!d.name?'Producto nuevo':esc(d.name)}</h1>`,`${F.msg?`<div class="note"><p>${esc(F.msg)}</p></div>`:''}<div class="card">${field('g','Cantidad (gramos)',d.g)}<p id="cprev"><b>${r0(o.kcal)} kcal · ${r0(o.p)} g de proteína</b></p></div>
+  return[back('Volver')+`<h1>${F.code&&!d.name?'Producto nuevo':esc(d.name)}</h1>`,`${F.msg?`<div class="note"><p>${esc(F.msg)}</p></div>`:''}<div class="card">${field('g','Cantidad (gramos)',d.g)}${d.ug?`<div class="row" role="group" aria-label="Piezas o raciones de ${kg(d.ug)} g"><span class="dim">De ${kg(d.ug)} g</span>${[.5,1,2].map(v=>`<button data-a="cug" data-v="${v}" aria-pressed="${N(d.g)===r0(d.ug*v)}">${v===.5?'½':v}</button>`).join('')}</div>`:''}<p id="cprev"><b>${r0(o.kcal)} kcal · ${r0(o.p)} g de proteína</b></p></div>
   <button class="go" data-a="cpadd">Añadir</button>${F.id&&raw.food[F.id]?`<button class="link bad" data-a="cfdel">${S.del===F.id?'¿Seguro? Borrar de mis platos':'Borrar de mis platos'}</button>`:''}
-  <h2>Datos por 100 g</h2><div class="card">${field('name','Nombre',d.name,'')}<div class="g3" style="grid-template-columns:1fr 1fr">${field('kcal','Calorías',d.kcal)}${field('p','Proteína (g)',d.p)}${field('c','Hidratos (g)',d.c)}${field('f','Grasa (g)',d.f)}</div>
-  <p class="dim">${F.code?'Datos de Open Food Facts, rellenados por voluntarios. Compáralos con la etiqueta y corrige lo que haga falta.':'Puedes corregirlos.'}</p></div>`]}
+  ${(h=>F.msg||!d.name||!d.kcal?`<h2>Datos por 100 g</h2>${h}`:mas('datos','Datos por 100 g',h))(`<div class="card">${field('name','Nombre',d.name,'')}<div class="g3" style="grid-template-columns:1fr 1fr">${field('kcal','Calorías',d.kcal)}${field('p','Proteína (g)',d.p)}${field('c','Hidratos (g)',d.c)}${field('f','Grasa (g)',d.f)}</div>
+  <p class="dim">${F.code?'Datos de Open Food Facts, rellenados por voluntarios. Compáralos con la etiqueta y corrige lo que haga falta.':'Puedes corregirlos.'}</p></div>`)}`]}
 
 // ---------- plato propio
 const dishTotals=d=>{if(!d.ing.length)return{kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f)};const n=N(d.n)||1,o={};for(const c of COLS)o[c]=r1(d.ing.reduce((s,i)=>s+i[c]*N(i.g)/100,0)/n);return o};
@@ -435,7 +435,7 @@ async function lookup(code){if(busy)return;busy=true;stop();
   go({v:'prod',code,msg,d:{name:[p?.product_name_es||p?.product_name,p?.brands?.split(',')[0]].filter(Boolean).join(', '),g:String(+p?.serving_quantity||100),kcal:v('energy-kcal_100g'),p:v('proteins_100g'),c:v('carbohydrates_100g'),f:v('fat_100g')}});render()}
 function scan(){return[back('Volver')+'<h1>Código de barras</h1>',`<video id="cvid" playsinline muted autoplay style="width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover"></video><p id="cst" role="status">Abriendo la cámara…</p>
   <div class="card">${field('code','O escribe el número',S.f.d.code,'numeric')}<p><button data-a="ccode">Buscar</button></p></div>`]}
-function openProd(x){go({v:'prod',id:x.id,code:x.code,d:{name:x.name,g:String(x.last||100),kcal:String(x.kcal),p:String(x.p),c:String(x.c??''),f:String(x.f??'')}})}
+function openProd(x){go({v:'prod',id:x.id,code:x.code,d:{name:x.name,ug:x.ug,g:String(x.last||x.ug||100),kcal:String(x.kcal),p:String(x.p),c:String(x.c??''),f:String(x.f??'')}})}
 
 // ---------- recetario
 async function importar(file){try{const d=JSON.parse(await file.text()),F=d['state/fases'],fx=d['state/fijos'];delete d['state/fases'];delete d['state/fijos'];const E=Object.entries(d);
@@ -458,6 +458,7 @@ const A={
  cgodish(v){const x=v&&raw.food[v];go({v:'dish',id:v||null,d:x?{cat:x.cat,name:x.name,n:String(x.n||1),ing:(x.ing||[]).map(i=>({...i})),kcal:String(x.kcal),p:String(x.p),c:String(x.c),f:String(x.f)}:{name:'',n:'1',ing:[]}})},
  cgogoal(){const g=nutri();go({v:'goal',d:{kcal:g.kcal||'',p:g.p||'',fase:g.fase,split:g.split}})},
  cgoprod(v){openProd(findFood(v))},
+ cug(v){const d=S.f.d;d.g=String(r0(d.ug*v))},
  cedit(){S.f.edit=!S.f.edit;S.del=null},
  cdcat(v){S.f.d.cat=S.f.d.cat===v?null:v},
  cfdel(){const i=S.f.id;if(S.del!==i)return S.del=i;S.del=null;put('food',i,null);go({v:'add',qty:1})},
@@ -497,7 +498,7 @@ const A={
  ccat(v){S.f.cat=v},cqty(v){S.f.qty=+v},
  cdel(v){if(S.del!==v)return S.del=v;S.del=null;const d=raw.log[v]?.date;put('log',v,null);if(d)anota(d)},
  cpadd(){const F=S.f,d=F.d,g=N(d.g);if(!d.name.trim()||num(d.kcal)==null||num(d.p)==null||!g){F.msg='Faltan el nombre, las calorías, la proteína o los gramos.';scrollTo(0,0);return}
-  const usda=F.id?.startsWith('usda'),x={name:d.name.trim(),unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f),...(F.code?{code:F.code}:{}),src:F.code?'off':'propio'};
+  const usda=F.id?.startsWith('usda'),x={name:d.name.trim(),unit:'g',kcal:N(d.kcal),p:N(d.p),c:N(d.c),f:N(d.f),...(F.code?{code:F.code}:{}),src:F.code?'off':'propio',...(d.ug?{ug:d.ug}:{})};
   const id=usda?F.id:F.id||uid();if(!usda)put('food',id,{...raw.food[id],...x});addLog(usda?{...findFood(id),...x}:{id,...x},g);go(null)},
  cing(v){const x=findFood(v);S.f.d.ing.push({name:x.name,g:'100',kcal:x.kcal,p:x.p,c:x.c,f:x.f});S.f.iq=''},
  cingdel(v){S.f.d.ing.splice(+v,1)},
