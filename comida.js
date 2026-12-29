@@ -161,7 +161,7 @@ const ideas=()=>IDEAS.filter(t=>t.items.length);
 const filaIdea=t=>fila('cttoma',t.name,t.name,`Combinación, ${r0(total(t.items.map(parte)).kcal)} kcal, ${r0(total(t.items.map(parte)).p)} g prot`);
 const MOMENTOS={des:'Desayuno',alm:'Comida',otr:'Merienda',cen:'Cena',pre:'Antes de entrenar'};
 function combinar(){const m=S.f.m||hora(),L=ideas().filter(t=>t.cat===m),P=PLATOS.filter(x=>x.cat===m);if(!IDEAS.length)return'';
-  const R=[...L.map(filaIdea),...P.map(x=>filaAlimento(x,1))];return`<h2>Ideas para combinar</h2><div class="chips" role="group" aria-label="Momento">${Object.entries(MOMENTOS).map(([k,t])=>`<button data-a="cidea" data-v="${k}" aria-pressed="${m===k}">${t}</button>`).join('')}</div>`+enLista((S.f.mas?R:R.slice(0,5)).join(''))+(R.length>5&&!S.f.mas?`<p><button data-a="cmasideas">Ver ${R.length-5} más</button></p>`:'')}}
+  const R=[...L.map(filaIdea),...P.map(x=>filaAlimento(x,1))];return`<h2>Ideas para combinar</h2><div class="chips" role="group" aria-label="Momento">${Object.entries(MOMENTOS).map(([k,t])=>`<button data-a="cidea" data-v="${k}" aria-pressed="${m===k}">${t}</button>`).join('')}</div>`+enLista((S.f.mas?R:R.slice(0,5)).join(''))+(R.length>5&&!S.f.mas?`<p><button data-a="cmasideas">Ver ${R.length-5} más</button></p>`:'')}
 function sugeridos(){const F=S.f,q=(F.q||'').trim();
   if(F.edit||F.todos||F.cat)return results();
   if(!q)return`<h2>Lo de siempre</h2>`+enLista(deSiempre().map((r,i)=>r.items?fila('ctrep',i,r.name,`Toma guardada, ${r0(total(r.items.map(parte)).kcal)} kcal`):filaAlimento(findFood(r.id),r.q)).join(''))+combinar();
