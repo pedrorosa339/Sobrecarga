@@ -181,7 +181,10 @@ h1.voz{font-weight:600;font-size:30px}
 .sesion{background:var(--card);border-radius:24px;padding:20px;margin:10px 0;box-shadow:inset 0 0 0 1px var(--edge)}.sesion h2{margin:0;font-size:24px}.sesion>p{margin:2px 0 8px;color:var(--dim);font-size:13px}
 .sesion .it{grid-template-columns:minmax(0,1fr) auto;padding:12px 0;border-bottom:0;border-top:1px solid var(--line)}.sesion .it .r{font-size:17px}.sesion .it span:not(.r){font-size:13px}
 .sesion .vermas{display:block;width:100%;text-decoration:none;color:var(--dim);font-size:14px}.sesion .go{margin-top:10px}.sesion .bar{margin:0 0 10px}
-nav{left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:576px;margin:auto;border-radius:32px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 90%,transparent);padding:0 6px}
+/* menú y botón de abajo macizos y pegados al borde: nada se ve pasar por detrás; arriba, igual bajo la hora */
+nav{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;padding:2px max(6px,calc(50% - 290px)) env(safe-area-inset-bottom)}
+.foot{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--bg);z-index:5}
 body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}#rest{bottom:calc(84px + env(safe-area-inset-bottom))}.toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 /* Comida: lo de cada día a la vista, el resto plegado */
 .fecha{display:flex;align-items:center;gap:8px}.fecha b{min-width:52px;text-align:center;font-size:14px}
