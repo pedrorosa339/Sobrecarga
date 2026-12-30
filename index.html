@@ -201,6 +201,11 @@ body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}#rest{bottom:calc(
 .plegable.dia>summary span{display:flex;flex-direction:column;gap:2px}.plegable.dia>summary small{color:var(--dim);font-weight:400;font-size:13px}.nuevo{color:var(--act);font-weight:600;margin-left:6px}
 .entra main>*{animation:entra .34s cubic-bezier(.2,.7,.2,1) backwards}.entra main>:nth-child(2){animation-delay:.04s}.entra main>:nth-child(3){animation-delay:.08s}.entra main>:nth-child(n+4){animation-delay:.12s}
 @keyframes entra{from{opacity:0;transform:translateY(10px)}}.entra .anillo circle+circle{animation:llena .9s cubic-bezier(.3,.7,.2,1) .1s backwards}@keyframes llena{from{stroke-dasharray:0 214}}
+#como .grande{margin-bottom:2px}.tec-ultima{color:var(--dim);margin:0 0 10px}.tec-escena{background:#111113;box-shadow:inset 0 0 0 1px #ffffff14;border-radius:24px;padding:14px;margin-top:6px}
+#como .tec-escena .muneco{max-height:40vh;margin:4px 0}.tec-ritmo{display:flex;justify-content:space-between;align-items:baseline}.tec-ritmo b{font-size:24px;color:#d8ff1f}.tec-ritmo span{color:#a1a1a8}
+#tec-t{width:100%;accent-color:#d8ff1f;margin:6px 0;padding:0}.tec-mandos{display:grid;grid-template-columns:1fr 1fr;gap:8px}#como .tec-mandos button{background:#1c1c1f;color:#f5f5f7;border:0;border-radius:12px;min-height:44px}#como .tec-mandos [aria-pressed=true]{background:#f5f5f7;color:#000}
+#como .texto h3{margin:22px 0 8px}#como .texto ol,#como .texto ul{margin:0;padding-left:22px}#como .texto li{margin:8px 0;line-height:1.4}.tec-clave{font-size:20px;font-weight:600;line-height:1.3;margin:18px 0 0}.tec-mal li::marker{color:#ff6b5e}
+.tec-ojo{background:#1c1c1f;border-radius:16px;padding:2px 16px;margin-top:18px}#como .cuerpos{max-width:260px;margin:0 auto}.tec-punto{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--m1);margin-right:8px}.tec-punto.sec{background:var(--m2)}
 @media (prefers-reduced-motion:reduce){.entra main>*,.entra .anillo circle{animation:none}}
 @media (prefers-reduced-motion:reduce){.capa *{animation:none!important}.confeti{display:none}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
@@ -271,7 +276,7 @@ const light=(ex,p)=>p.w==null?p:{...p,kind:'deload',w:lighter(ex,p.w),t:Array(Ma
 /*END*/
 </script>
 <script src="cuerpo.js"></script><script src="comida.js"></script>
-<script src="extras.js"></script><script src="compartir.js"></script><script src="metas.js"></script>
+<script src="extras.js"></script><script src="compartir.js"></script><script src="tecnica.js"></script><script src="metas.js"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),
  kg=v=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(v),
@@ -1153,7 +1158,7 @@ const A={
  'w-'(){bump(-1)},'w+'(){bump(1)},
  'r-'(i){const d=draft(exNow()),was=d.done[i];d.u=1;d.reps[i]=Math.max(0,d.reps[i]-1);d.done[i]=d.reps[i]>0;if(!was&&d.done[i])startRest(exNow())},'r+'(i){const d=draft(exNow()),was=d.done[i];d.u=1;d.reps[i]++;d.done[i]=true;if(!was)startRest(exNow())},
  hecha(i){A.ok(+i);S.serie=null},serie(v){const e=exNow();S.serie={id:e.id,k:+v};scrollTo(0,0)},deshacer(i){draft(exNow()).done[i]=false;draft(exNow()).u=1},
- cambiada(){const e=exNow();S.serie=null;if(cur()?.e?.[e.id]&&guardar(e)){subir();toast('✓ Cambio guardado')}},compartir(){Z.sesion(cur())},comover(){const e=exNow();X.como(e,comoHacer(e.name).replace('<details class="card"><summary>Cómo hacerlo</summary>','').replace('</details>',''))},
+ cambiada(){const e=exNow();S.serie=null;if(cur()?.e?.[e.id]&&guardar(e)){subir();toast('✓ Cambio guardado')}},compartir(){Z.sesion(cur())},comover(){const e=exNow(),u=hist(e.id,date()).at(-1);TEC.como(e,GUIA.find(x=>x[0].test(sinTildes(e.name))),u?`Tu última vez: ${detalle(u,e.kind)}`:'')},
  'fr-'(i){const d=draft(exNow());d.u=1;d.reps[i]=Math.max(1,d.reps[i]-1)},'fr+'(i){const d=draft(exNow());d.u=1;d.reps[i]++},
  addset(){const d=draft(exNow());d.u=1;d.ws.push(d.ws.at(-1));d.reps.push(d.reps.at(-1));d.done.push(false)},
  ok(i){const d=draft(exNow());d.u=1;d.done[i]=!d.done[i]&&d.reps[i]>0;if(d.done[i]){startRest(exNow());X.record(exNow(),+i)}},pain(v){const[i,n]=v.split('-').map(Number),z=ZONAS()[i],k='dolor-'+today(),o=raw.state[k]?.z||{};put('state',k,{z:{...o,[z]:n}});redraft()},rir(v){const d=draft(exNow());d.u=1;d.rir=d.rir===+v?null:+v},
@@ -1187,6 +1192,7 @@ const diaEntreno=f=>{const L=SES().filter(s=>s.date===f);
   const id=f===today()?nextDay():null,d=raw.days[id];return d?{hecho:false,nombre:d.name,series:sum(SESS(id,f).map(e=>e.sets))}:null};
 const X=Extras({S,raw,put,esc,kg,num,today,addDays,SES,EXS,hist,pesoMax,historias,musculos,MUS,silueta,calientes,cuerpos,draft,sid,guardado,actual,toast,render,sum,uid,LS,compartir:{mes:d=>Z.mes(d),record:o=>Z.record(o)},TPL,sinTildes});
 const Z=Compartir({S,raw,esc,kg,num,today,addDays,wd,fd,SES,DAYS,dowDe,hist,pt,kilos,musculos,calientes,logroDe,racha,nivelZona,toast,LS,sum,sinTildes,activos,datosMes:X.datosMes,mesDe:X.mesDe});Object.assign(A,Z.A);
+const TEC=Tecnica({esc,M:X.M,clave:X.clave,capa:X.capa,musculos,MUS,silueta,sinTildes});Object.assign(A,TEC.A);
 const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render,diaEntreno,semanaHecha});Object.assign(A,C.A,X.A);
 const M=Metas({S,raw,put,esc,kg,num,today,addDays,wd,SES,DAYS,historias,pesoMax,kilos,medidasDe,cumplido:d=>C.cumplido(d),uid,toast,fd,dowDe,A});Object.assign(A,M.A);
 function bump(k){const e=exNow(),d=draft(e);d.u=1;const v=num(d.ws[S.c??0]??d.w);ponPeso(d,S.c??0,kg(placa(e,v,k)??Math.max(0,(v??(e.kind==='barra'?20:0))+k*e.step)))}
