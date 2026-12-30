@@ -995,6 +995,8 @@ function delReloj(J){let hay=false;const pon=(c,i,d)=>{if(JSON.stringify(raw[c][
   for(const[d,v]of Object.entries(J.carga||{}))if(FECHA.test(d))pon('state','carga-'+d,v);
   for(const[d,v]of Object.entries(J.peso||{})){if(!FECHA.test(d))continue;const w=Number(v.kg);if(w>30&&w<300&&!raw.body[d]?.w)pon('body',d,{...raw.body[d],w});
     if(v.grasa||v.musculo)pon('state','comp-'+d,{...(v.grasa?{grasa:Number(v.grasa)}:{}),...(v.musculo?{musculo:Number(v.musculo)}:{})})}
+  const G={};for(const a of Object.values(J.actividades||{}))if(FECHA.test(a.fecha)&&Number(a.kcal)>0){const x=G[a.fecha]=G[a.fecha]||{total:0,neto:0,min:0};x.total+=Math.round(a.kcal);x.neto+=Math.max(0,Math.round(a.kcal-(Number(a.reposo)||0)));x.min+=Math.round(Number(a.min)||0)}
+  for(const[d,x]of Object.entries(G))pon('state','entreno-'+d,x);
   const F={};for(const a of Object.values(J.fuerza||{}))if(FECHA.test(a.fecha))(F[a.fecha]=F[a.fecha]||[]).push({nombre:String(a.nombre),sin:Number(a.sin_nombre)||0,ej:(a.ejercicios||[]).map(e=>({n:String(e.n),s:e.s.map(x=>({reps:Number(x.reps)||0,kg:Number(x.kg)||0,...(x.desc?{desc:Number(x.desc)}:{})}))}))});
   for(const[d,act]of Object.entries(F)){pon('state','serie-'+d,{act});const A=SES().filter(s=>s.date===d);
     if(A.some(s=>!s.src)){for(const s of A)if(s.src==='reloj'){put('ses',s.id,null);hay=true}continue}

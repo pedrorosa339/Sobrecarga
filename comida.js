@@ -115,10 +115,12 @@ function filaPlan(d,k,apuntar){const e=menu(d)[k],x=e&&raw.food[e.id];if(!x)retu
   <button class="redondo" data-a="cgocambio" data-v="${k}" aria-label="Cambiar ${esc(x.name)}">${CAMBIO}</button>${apuntar?`<button class="redondo si" data-a="cplog" data-v="${k}" aria-label="Apuntar ${esc(x.name)}">${MASI}</button>`:''}</div>`}
 function comidasDelDia(d,L){const filas=Object.keys(SLOT).map(k=>{const h=L.filter(x=>x.slot===k);return h.length?h.map(filaHecha).join(''):filaPlan(d,k,true)}).join('')+L.filter(x=>!SLOT[x.slot]).map(filaHecha).join('');
   return filas?`<div class="comidas">${filas}</div>`:''}
+// solo informa: el objetivo ya cuenta con que entrenas
+const gastoEntreno=d=>{const x=raw.state['entreno-'+d];return x?`<p class="dim">Entrenando: ${r0(x.neto)} kcal según tu reloj (${r0(x.total)} en total, ${r0(x.min)} min). No cambian tu objetivo.</p>`:''};
 function dia(){if(date()===today()&&!raw.state['menu-'+today()]&&nutri().fase)generar(today());
   const d=date(),L=logs(d),t=total(L),g=goal(d),base=nutri(),tipo=tipoDia(d),hayPlan=Object.keys(menu(d)).length;
   const h=tabs('dia')+`<div class="top"><h1>Comida</h1><div class="fecha"><button class="redondo" data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button class="redondo" data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div></div>`;
-  let m=resumen(t,g)+comidasDelDia(d,L);
+  let m=resumen(t,g)+gastoEntreno(d)+comidasDelDia(d,L);
   if(!hayPlan)m+=sugerencias(d,L);
   m+=`<button class="go" data-a="cgoadd">Añadir ${L.length||hayPlan?'otra cosa':'comida'}</button>`;
   const noche=dormir(d,L,t,g);
