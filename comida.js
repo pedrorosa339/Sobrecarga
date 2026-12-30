@@ -49,6 +49,11 @@ function resumenNutri(){const l=shift(today(),-wd(today())),F=Array.from({length
 function addLog(x,q){const id=uid();put('log',id,{date:date(),ts:x.ts||Date.now(),name:x.name,qty:q,unit:x.unit,food:x.id||null,...(x.items?{items:x.items}:{}),...(x.cat?{slot:x.cat}:{}),...per(x,q)});
   if(x.id&&raw.food[x.id])put('food',x.id,{...raw.food[x.id],used:Date.now(),...(x.unit==='g'?{last:q}:{})});toast(`✓ ${x.name} apuntado`);anota(date());celebra()}
 
+// lo de ayer que aún no está apuntado en d: por toma si la tiene, si no por nombre
+const deAyer=d=>{const L=logs(d);return logs(shift(d,-1)).filter(a=>!L.some(x=>SLOT[a.slot]?x.slot===a.slot:x.name===a.name))};
+function repetir(d){const P=deAyer(d);if(!P.length)return'';const t=total(P);
+  return`<div class="card"><button data-a="cayer" style="width:100%">Repetir lo de ayer</button><p class="dim" style="margin-bottom:0">${P.map(x=>esc(x.name)).join(', ')}. ${r0(t.kcal)} kcal, ${r0(t.p)} g prot.</p></div>`}
+
 // ---------- vista del día
 function meter(label,v,goal,u){return`<div style="margin:8px 0 14px"><div class="row sp"><b>${label}</b><span>${r0(v)}${goal?` de ${r0(goal)}`:''} ${u}</span></div>${goal?`<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,v/goal*100)}%"></i></div>`:''}</div>`}
 function avg(end){const v=[];for(let i=0;i<7;i++){const w=raw.body[shift(end,-i)]?.w;if(w)v.push(w)}return{n:v.length,v:v.reduce((a,b)=>a+b,0)/v.length}}
@@ -82,6 +87,18 @@ function grafica(nombre,u,P,media){if(!P.length)return`<p class="dim">${nombre}:
     <polyline fill="none" stroke="var(--act)" stroke-width="2.5" stroke-linejoin="round" points="${linea}"/>
     ${media?'':P.map(([d,v])=>`<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4" fill="var(--act)" stroke="var(--card)" stroke-width="2"><title>${fd(d)}: ${kg(v)} ${u}</title></circle>`).join('')}
     <text x="6" y="104" font-size="11" fill="var(--dim)">${fd(P[0][0])}</text><text x="268" y="104" font-size="11" text-anchor="end" fill="var(--dim)">${fd(P.at(-1)[0])}</text></svg>`}
+// cuándo llegas a tu meta de peso si sigues al ritmo de las últimas cuatro semanas
+function fechaMeta(){const meta=Object.entries(raw.state).filter(([k,v])=>k.startsWith('objetivo-')&&v.tipo==='peso').map(([k,v])=>v).sort((a,b)=>a.desde<b.desde?-1:1).at(-1),W=serie('w');
+  if(!meta)return`<p><button class="link" data-a="qir" data-v="meta">Poner mi peso objetivo para ver cuándo llego</button></p>`;
+  const P=W.filter(([d])=>d>=shift(today(),-27)),cab=`<b>Objetivo ${kg(meta.obj)} kg.</b>`,sube=meta.obj>meta.ini;
+  const u=W.slice(-7).filter(([d])=>dias(d,W.at(-1)[0])<7),ahora=u.length?u.reduce((a,p)=>a+p[1],0)/u.length:null;
+  if(ahora!=null&&(sube?ahora>=meta.obj:ahora<=meta.obj))return`<p>${cab} Ya has llegado.</p>`;
+  if(P.length<4||dias(P[0][0],P.at(-1)[0])<13)return`<p>${cab} Con 4 pesajes repartidos en dos semanas te digo cuándo llegas.</p>`;
+  const v=ritmo(P),sem=(meta.obj-ahora)/v;
+  if(Math.abs(v)<.05||sem<0)return`<p>${cab} Al ritmo de estas semanas no llegas: tu peso ${Math.abs(v)<.05?'se mantiene':'va en la otra dirección'}.</p>`;
+  if(sem>104)return`<p>${cab} Al ritmo de estas semanas tardarías más de dos años.</p>`;
+  const f=shift(today(),Math.round(sem*7)),n=Math.max(1,Math.round(sem));
+  return`<p>${cab} A este ritmo, hacia el <b>${new Date(f+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})}</b> (unas ${n} ${n>1?'semanas':'semana'}).</p>`}
 // tarjeta de Progreso, Cuerpo: tendencia de los últimos 90 días y qué hacer con las calorías
 function tendencia(){const g=nutri(),desde=shift(today(),-89),W=serie('w').filter(([d])=>d>=desde),C_=serie('waist').filter(([d])=>d>=desde),a=advice(),
     reciente=g.adj&&shift(g.adj,14)>today();
@@ -90,7 +107,7 @@ function tendencia(){const g=nutri(),desde=shift(today(),-89),W=serie('w').filte
   else if(!g.kcal)m=`<p>${a.text}</p><p class="dim">Pon tus objetivos en Comida para poder cambiar las calorías desde aquí.</p>`;
   else if(a.d&&!reciente)m=`<p>${a.text}</p><button class="go" data-a="cadj" data-v="${a.d}">Cambiar a ${g.kcal+a.d} kcal</button><p style="margin-bottom:0"><button class="link" data-a="cadj" data-v="0">Dejarlo en ${g.kcal} kcal</button></p>`;
   else m=`<p>${a.d?a.text.replace(/ Es (más|menos)[^.]*\.| La cintura sube demasiado[^.]*\./,''):a.text}</p>${reciente?`<p class="dim">Objetivo de ${g.kcal} kcal revisado el ${fd(g.adj)}. Vuelvo a proponer a partir del ${fd(shift(g.adj,14))}.</p>`:''}`;
-  return`<div class="card"><h3>Tendencia y calorías</h3>${grafica('Peso','kg',W,true)}${grafica('Cintura','cm',C_,false)}${m}</div>`}
+  return`<div class="card"><h3>Tendencia y calorías</h3>${grafica('Peso','kg',W,true)}${grafica('Cintura','cm',C_,false)}${m}${fechaMeta()}</div>`}
 function cuerpo(){const d=date(),x=raw.body[d]||{},a=avg(d),
   pts=Object.entries(raw.body).filter(([k,v])=>v.w&&k<=d&&k>shift(d,-60)).sort().map(([k,v])=>v.w);
   let svg='';if(pts.length>1){const lo=Math.min(...pts),hi=Math.max(...pts),s=hi-lo||1;
@@ -122,6 +139,7 @@ function dia(){if(date()===today()&&!raw.state['menu-'+today()]&&nutri().fase)ge
   const h=tabs('dia')+`<div class="top"><h1>Comida</h1><div class="fecha"><button class="redondo" data-a="cday" data-v="-1" aria-label="Día anterior">‹</button><b>${d===today()?'Hoy':fd(d)}</b><button class="redondo" data-a="cday" data-v="1" aria-label="Día siguiente" ${d>=today()?'disabled':''}>›</button></div></div>`;
   let m=resumen(t,g)+gastoEntreno(d)+comidasDelDia(d,L);
   if(!hayPlan)m+=sugerencias(d,L);
+  m+=repetir(d);
   m+=`<button class="go" data-a="cgoadd">Añadir ${L.length||hayPlan?'otra cosa':'comida'}</button>`;
   const noche=dormir(d,L,t,g);
   if(noche)m+=estadoDia(d)?.ok||t.kcal>g.kcal*1.1?noche:mas('noche',faltanMin()<=240?'Antes de dormir':'Cómo llegar a tu objetivo',noche);
@@ -530,6 +548,7 @@ async function importar(file){try{const d=JSON.parse(await file.text()),F=d['sta
   catch{toast('Ese archivo no es un recetario válido.')}render()}
 
 const A={
+ cayer(){const d=date(),P=deAyer(d);if(!P.length)return;P.forEach(({id,...x},i)=>put('log',uid(),{...x,date:d,ts:Date.now()+i}));toast(`✓ ${P.length} ${P.length>1?'comidas apuntadas':'comida apuntada'}`);anota(d);celebra()},
  cday(v){const d=shift(date(),+v);S.cd=d>=today()?null:d;S.del=null},
  cgoback(){const F=S.f;if((F?.v==='add'&&F.back)||(F?.v==='rec'&&F.from)||F?.v==='nuevo'||F?.v==='swap'||(F?.v==='dish'&&F.back))return go(F.back||null);go(F&&['prod','scan','quick','dish','rec','texto'].includes(F.v)?{v:'add',qty:1}:null)},
  cgoadd(){go({v:'add',qty:1})},cgoscan(){go({v:'scan',d:{}})},cgoquick(){go({v:'quick',d:{}})},
