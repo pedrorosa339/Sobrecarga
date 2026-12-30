@@ -52,13 +52,45 @@ function addLog(x,q){const id=uid();put('log',id,{date:date(),ts:x.ts||Date.now(
 // ---------- vista del día
 function meter(label,v,goal,u){return`<div style="margin:8px 0 14px"><div class="row sp"><b>${label}</b><span>${r0(v)}${goal?` de ${r0(goal)}`:''} ${u}</span></div>${goal?`<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,v/goal*100)}%"></i></div>`:''}</div>`}
 function avg(end){const v=[];for(let i=0;i<7;i++){const w=raw.body[shift(end,-i)]?.w;if(w)v.push(w)}return{n:v.length,v:v.reduce((a,b)=>a+b,0)/v.length}}
-function waistIn(from,to){for(let i=from;i<=to;i++){const w=raw.body[shift(today(),-i)]?.waist;if(w)return w}return null}
-function advice(){const a=avg(today()),b=avg(shift(today(),-14));
-  if(a.n<3||b.n<3)return{text:'Para proponerte cambios necesito al menos 3 pesajes en los últimos 7 días y otros 3 de hace dos semanas.'};
-  const rate=(a.v-b.v)/b.v/2,w1=waistIn(0,9),w0=waistIn(10,24),dw=w1&&w0?w1-w0:null;
-  const facts=`Tu peso medio ${Math.abs(a.v-b.v)<.05?'no ha cambiado':`ha ${a.v>b.v?'subido':'bajado'} ${kg(r1(Math.abs(a.v-b.v)))} kg`} en dos semanas${dw==null?'':dw===0?' y la cintura sigue igual':` y la cintura ha ${dw>0?'subido':'bajado'} ${kg(r1(Math.abs(dw)))} cm`}.`;
-  const d=(dw!=null&&dw>=1)||rate>.005?-150:rate<-.0075?150:0;
-  return{d,text:facts+' '+(d<0?'Propongo bajar 150 kcal.':d>0?'Estás bajando deprisa: propongo subir 150 kcal para proteger el músculo.':'Sigue igual.')}}
+const serie=k=>Object.entries(raw.body).filter(([d,v])=>+v[k]&&d<=today()).sort().map(([d,v])=>[d,+v[k]]);
+const dias=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+// cambio por semana: recta ajustada a todas las medidas de la ventana, así un día suelto pesa poco
+function ritmo(P){const x=P.map(([d])=>dias(P[0][0],d)),mx=x.reduce((a,b)=>a+b,0)/x.length,my=P.reduce((a,p)=>a+p[1],0)/P.length;
+  const den=x.reduce((a,v)=>a+(v-mx)**2,0);return den?x.reduce((a,v,i)=>a+(v-mx)*(P[i][1]-my),0)/den*7:0}
+// margen de peso por semana (% del peso) que se busca en cada fase. Criterio propio, orientativo
+function margen(f=''){return/vol/i.test(f)?[.1,.5]:/mini/i.test(f)?[-1,-.5]:/d[eé]f/i.test(f)?[-1,-.25]:[-.25,.25]}
+function advice(){const P=serie('w').filter(([d])=>d>=shift(today(),-27));
+  if(P.length<4||dias(P[0][0],P.at(-1)[0])<13)return{d:0,falta:true,text:'Para proponerte cambios necesito al menos 4 pesajes repartidos en dos semanas o más.'};
+  const fase=nutri().fase||'Recomposición',media=P.reduce((a,p)=>a+p[1],0)/P.length,kgs=ritmo(P),pct=kgs/media*100,[lo,hi]=margen(fase);
+  const C_=serie('waist').filter(([d])=>d>=shift(today(),-41)),dw=C_.length>1&&dias(C_[0][0],C_.at(-1)[0])>=13?C_.at(-1)[1]-C_[0][1]:null;
+  const tope=/vol/i.test(fase)?2:1,cintura=dw!=null&&dw>=tope&&!/d[eé]f|mini/i.test(fase);
+  const d=cintura||pct>hi?-150:pct<lo?150:0;
+  const peso=Math.abs(kgs)<.05?'Tu peso se mantiene':`Tu peso ${kgs>0?'sube':'baja'} ${kg(Math.round(Math.abs(kgs)*100)/100)} kg por semana`;
+  const cin=dw==null?'':dw===0?' y la cintura sigue igual':` y la cintura ha ${dw>0?'subido':'bajado'} ${kg(r1(Math.abs(dw)))} cm`;
+  const fin=cintura?'La cintura sube demasiado: propongo bajar 150 kcal.':d<0?`Es más de lo que busca ${fase}: propongo bajar 150 kcal.`:d>0?`Es menos de lo que busca ${fase}: propongo subir 150 kcal.`:`Va como busca ${fase}: sigue igual.`;
+  return{d,text:`${peso}${cin}. ${fin}`}}
+// gráfica de una medida: puntos de cada día y, para el peso, la media de 7 días
+function grafica(nombre,u,P,media){if(!P.length)return`<p class="dim">${nombre}: aún sin medidas.</p>`;
+  const M=media?P.map(([d])=>{const v=P.filter(([e])=>e<=d&&dias(e,d)<7);return[d,v.reduce((a,p)=>a+p[1],0)/v.length]}):P,
+    ult=M.at(-1)[1],cab=`<div class="row sp"><b>${nombre}</b><span><b>${kg(r1(ult))} ${u}</b>${media?' <span class="dim">media 7 días</span>':''}</span></div>`;
+  if(P.length<2)return cab+'<p class="dim">Con dos medidas aparece la gráfica.</p>';
+  const V=P.map(p=>p[1]),lo=Math.floor(Math.min(...V)-.5),hi=Math.ceil(Math.max(...V)+.5),n=dias(P[0][0],P.at(-1)[0])||1,
+    X=d=>6+dias(P[0][0],d)/n*262,Y=v=>8+(hi-v)/(hi-lo)*74,linea=M.map(([d,v])=>`${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  return`${cab}<svg viewBox="0 0 300 108" style="width:100%;display:block;margin:6px 0 14px" role="img" aria-label="${nombre}: de ${kg(r1(M[0][1]))} a ${kg(r1(ult))} ${u}">
+    ${[hi,lo].map(v=>`<line x1="6" x2="268" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="300" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--dim)">${v}</text>`).join('')}
+    ${media?P.map(([d,v])=>`<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.5" fill="var(--dim)" opacity=".55"><title>${fd(d)}: ${kg(v)} ${u}</title></circle>`).join(''):''}
+    <polyline fill="none" stroke="var(--act)" stroke-width="2.5" stroke-linejoin="round" points="${linea}"/>
+    ${media?'':P.map(([d,v])=>`<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4" fill="var(--act)" stroke="var(--card)" stroke-width="2"><title>${fd(d)}: ${kg(v)} ${u}</title></circle>`).join('')}
+    <text x="6" y="104" font-size="11" fill="var(--dim)">${fd(P[0][0])}</text><text x="268" y="104" font-size="11" text-anchor="end" fill="var(--dim)">${fd(P.at(-1)[0])}</text></svg>`}
+// tarjeta de Progreso, Cuerpo: tendencia de los últimos 90 días y qué hacer con las calorías
+function tendencia(){const g=nutri(),desde=shift(today(),-89),W=serie('w').filter(([d])=>d>=desde),C_=serie('waist').filter(([d])=>d>=desde),a=advice(),
+    reciente=g.adj&&shift(g.adj,14)>today();
+  let m='';
+  if(a.falta)m=`<p class="dim">${a.text}</p>`;
+  else if(!g.kcal)m=`<p>${a.text}</p><p class="dim">Pon tus objetivos en Comida para poder cambiar las calorías desde aquí.</p>`;
+  else if(a.d&&!reciente)m=`<p>${a.text}</p><button class="go" data-a="cadj" data-v="${a.d}">Cambiar a ${g.kcal+a.d} kcal</button><p style="margin-bottom:0"><button class="link" data-a="cadj" data-v="0">Dejarlo en ${g.kcal} kcal</button></p>`;
+  else m=`<p>${a.d?a.text.replace(/ Es (más|menos)[^.]*\.| La cintura sube demasiado[^.]*\./,''):a.text}</p>${reciente?`<p class="dim">Objetivo de ${g.kcal} kcal revisado el ${fd(g.adj)}. Vuelvo a proponer a partir del ${fd(shift(g.adj,14))}.</p>`:''}`;
+  return`<div class="card"><h3>Tendencia y calorías</h3>${grafica('Peso','kg',W,true)}${grafica('Cintura','cm',C_,false)}${m}</div>`}
 function cuerpo(){const d=date(),x=raw.body[d]||{},a=avg(d),
   pts=Object.entries(raw.body).filter(([k,v])=>v.w&&k<=d&&k>shift(d,-60)).sort().map(([k,v])=>v.w);
   let svg='';if(pts.length>1){const lo=Math.min(...pts),hi=Math.max(...pts),s=hi-lo||1;
@@ -581,7 +613,7 @@ const A={
  ccode(){const c=(S.f.d.code||'').replace(/\D/g,'');if(c.length<8)return toast('El número tiene al menos 8 cifras.');lookup(c)}
 };
 const $=id=>document.getElementById(id);
-return{A,importar,protHoy(){const d=today();return{p:total(logs(d)).p,g:goal(d).p}},
+return{A,tendencia,importar,protHoy(){const d=today();return{p:total(logs(d)).p,g:goal(d).p}},
   view(){return({add,prod,dish,quick,goal:goals,scan,rec:receta,texto:escribir,nuevo,swap:cambio,plan:calendarioComidas,shop:listaCompra})[S.f?.v]?.()??dia()},
   cumplido,resumenNutri,diaNutri,
   after(){if(S.tab==='com')celebra();if(S.tab==='com'&&S.f?.v==='scan')camera();else stop()},

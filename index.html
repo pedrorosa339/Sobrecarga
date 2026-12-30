@@ -872,8 +872,10 @@ function cuerpoView(){if(!FOTOS)cargaFotos();const M=medidasDe(),hoy_=Object.fro
   const cambios=MEDIDAS.map(([k,n])=>{const l=M.filter(([d,x])=>x[k]);if(!l.length)return'';const a=l.at(-1),lim=addDays(a[0],-28),b=l.filter(([d])=>d<=lim).at(-1)||l[0],dif=Math.round((a[1][k]-b[1][k])*10)/10;
     return`<div class="row sp"><span>${n}</span><span><b>${kg(a[1][k])}</b> ${b[0]===a[0]?'':`<span class="dim">${dif>0?'+':''}${kg(dif)} desde ${fd(b[0])}</span>`}</span></div>`}).join('');
   const sel=(id,f)=>`<select id="${id}" aria-label="Fecha de la foto">${F.map(x=>`<option value="${x.date}" ${x===f?'selected':''}>${fd(x.date)} ${x.date.slice(0,4)}</option>`).join('')}</select>`;
+  // la medida más cercana a la foto, como mucho a una semana
+  const cifras=d=>[['w','kg'],['waist','cm']].map(([k,u])=>{const x=M.filter(([e,v])=>v[k]&&Math.abs(days(e,d))<=7).sort((a,b)=>Math.abs(days(a[0],d))-Math.abs(days(b[0],d)))[0];return x?`${kg(x[1][k])} ${u}`:''}).filter(Boolean).join(' · ');
   return`<div class="card"><h3>Fotos</h3><div class="opt">${Object.entries(VISTAS).map(([k,n])=>`<button data-a="vista" data-v="${k}" aria-pressed="${k===v}">${n}</button>`).join('')}</div>
-  ${F.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[[fa,'fa'],[fb,'fb']].map(([f,id])=>`<div>${sel(id,f)}<img src="${f.url}" alt="${VISTAS[v]}, ${fd(f.date)}" style="width:100%;border-radius:10px;margin-top:6px"></div>`).join('')}</div>`:'<p class="dim">Haz una foto cada 2 a 4 semanas, con la misma luz, distancia y postura.</p>'}
+  ${F.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[[fa,'fa'],[fb,'fb']].map(([f,id])=>`<div>${sel(id,f)}<img src="${f.url}" alt="${VISTAS[v]}, ${fd(f.date)}" style="width:100%;border-radius:10px;margin-top:6px"><p class="dim" style="margin:4px 0 0">${cifras(f.date)}</p></div>`).join('')}</div>`:'<p class="dim">Haz una foto cada 2 a 4 semanas, con la misma luz, distancia y postura.</p>'}
   <label class="go" for="foto" style="display:flex;align-items:center;justify-content:center;margin-top:10px">Añadir foto de hoy (${VISTAS[v].toLowerCase()})</label><input id="foto" type="file" accept="image/*" hidden>
   ${F.some(f=>f.date===today())?`<p><button class="link bad" data-a="delfoto">${S.del==='foto'?'¿Seguro? Borrar la foto de hoy':'Borrar la foto de hoy'}</button></p>`:''}
   <p class="dim">Las fotos se guardan en este móvil. Van en el archivo de «Guardar copia», pero no en la copia automática de GitHub.</p></div>
@@ -887,7 +889,7 @@ const plegable=(k,t,c)=>`<details class="plegable" data-mas="${k}" ${S.mas===k?'
 const llano=t=>t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 function progreso(){
   if(S.ps==='retos'||S.ps==='inf'){S.mas='pr-'+S.ps;S.ps='res'}
-  if(S.ps==='body')return[irCal,segm()+escalas()+cuerpoView()];
+  if(S.ps==='body')return[irCal,segm()+C.tendencia()+escalas()+cuerpoView()];
   if(S.ps!=='ex'){const[arriba,resto]=logros(),[i0,f0]=semanaInforme(),listo=(wd(today())>=5)&&SES().some(x=>x.date>=i0&&x.date<=f0);
     return[irCal,segm()+arriba+plegable('pr-retos','Retos y metas',M.vista())+plegable('pr-sem','Semana y recuperación',semanaView())+plegable('pr-inf',listo?'Informe semanal <small class="nuevo">listo</small>':'Informe semanal',informe())+(resto?plegable('pr-log','Récords y mejoras',resto+C.resumenNutri()):C.resumenNutri())+X.botonMes()]}
   // cada ejercicio una sola vez, aunque esté en varios días: manda el que tiene el registro más reciente
