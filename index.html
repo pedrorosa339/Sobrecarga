@@ -292,7 +292,10 @@ const DAYS=()=>Object.entries(raw.days).map(([id,d])=>({id,...d})).sort((a,b)=>a
  hist=(id,before)=>{const I=[id,...(raw.ex[id]?.h||[])];return SES().filter(s=>!before||s.date<before).flatMap(s=>{const k=I.find(i=>s.e?.[i]);return k?[{...s.e[k],date:s.date,deload:s.deload}]:[]})};
 const date=()=>S.date||today(),sid=()=>date()+'_'+S.day,cur=()=>raw.ses[sid()],
  dlOn=d=>{const x=raw.state.deload;return !!x&&d>=x.from&&d<x.until};
-function nextDay(){const D=DAYS(),l=SES().at(-1);if(l?.date===today()&&raw.days[l.day])return l.day;const px=proximo(today());if(px)return px.d.id;const i=l?D.findIndex(d=>d.id===l.day):-1;for(let k=1;k<=D.length;k++){const d=D[(i+k)%D.length];if(!d.off)return d.id}return D[0]?.id}
+function nextDay(){const D=DAYS(),l=SES().at(-1);if(l?.date===today()&&raw.days[l.day])return l.day;const px=proximo(today());
+  if(px){// si la que toca por día de la semana ya está hecha esta semana, la siguiente sin hacer
+    const lunes=addDays(today(),-wd(today())),hechas=new Set(SES().filter(s=>s.date>=lunes).map(s=>s.day)),P=D.filter(d=>!d.off&&dowDe(d)!=null).sort((a,b)=>(dowDe(a)-wd(today())+7)%7-(dowDe(b)-wd(today())+7)%7);
+    return(P.find(d=>!hechas.has(d.id))||px.d).id}const i=l?D.findIndex(d=>d.id===l.day):-1;for(let k=1;k<=D.length;k++){const d=D[(i+k)%D.length];if(!d.off)return d.id}return D[0]?.id}
 const ZONAS=()=>raw.state.plan?.zonas||[],
  dolorDe=(z,d)=>Object.entries(raw.state).filter(([k,v])=>k.startsWith('dolor-')&&v.z?.[z]!=null&&k.slice(6)<=d&&days(k.slice(6),d)<=7).sort().at(-1)?.[1].z[z];
 // ---------- objetivo, días y tiempo: cambian series, reparto y comida
@@ -718,7 +721,7 @@ const cuerpos=h=>`<div class="cuerpos">${silueta('d',h)}${silueta('e',h)}</div>`
 function racha(){const t=today(),A=SES(),lu=addDays(t,-wd(t));let n=0;for(let i=0;i<520;i++){const d=addDays(lu,-7*i);if(A.some(s=>s.date>=d&&s.date<=addDays(d,6)))n++;else if(i)break}return n}
 function voz(C_){if(date()!==today())return['Apuntar<br>otro día.',fdl(date())];
   if(C_?.fin)return['Hecho.<br>Buen trabajo.','Ahora toca comer y dormir bien.'];
-  const tp=tipoHoy(today());if(!C_&&proximo(today())?.en&&tp!=='ent')return[`Hoy toca<br>${tp==='fun'?'funcional':'descansar'}.`,'Si te apetece entrenar, abajo lo tienes.'];
+  const tp=tipoHoy(today());if(!C_&&tp!=='ent')return[`Hoy toca<br>${tp==='fun'?'funcional':'descansar'}.`,'Puedes cambiarlo aquí abajo.'];
   const g=llegada();if(!g)return['Hoy toca<br>entrenar.','Sin datos del reloj todavía.'];
   return[{aprieta:'Hoy puedes<br>apretar.',normal:'Hoy, cumple<br>el plan.',suave:'Hoy, con<br>calma.'}[g.nivel],g.mal.length?g.mal.join(', ').replace(/^./,c=>c.toUpperCase())+'.':`${g.su?`Dormiste ${kg(g.su)} h y tus`:'Tus'} datos del reloj están bien.`]}
 let LOGRO=null;
@@ -756,6 +759,7 @@ function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=SESS(S
   let m=S.date?`<div class="note row sp"><span>Estás apuntando otro día.</span><button data-a="now">Volver a hoy</button></div>`:'';
   if(!S.date&&revToca())m+=`<div class="note row sp"><span>Toca revisar el plan de 4 semanas.</span><button data-a="rvir">Revisar</button></div>`;
   if(hoy_){finDescarga();m+=consejoObj()}
+  if(hoy_&&!C_){const tp=tipoHoy(today());m+=`<div class="tabs" role="group" aria-label="Qué haces hoy">${[['ent','Entreno'],['fun','Funcional'],['des','Descanso']].map(([k,n])=>`<button data-a="hoytipo" data-v="${k}" aria-pressed="${tp===k}">${n}</button>`).join('')}</div>`}
   if(hoy_&&!fin)m+=anillos();
   const chips=`<div class="chips" role="group" aria-label="Sesión">${D.filter(d=>!P||!d.off||d.extra||d.id===S.day).map(d=>`<button data-a="day" data-v="${esc(d.id)}" aria-pressed="${d.id===S.day}">${esc(d.name)}</button>`).join('')}</div>`;
   const fila=e=>{const s=guardado(e.id),p=s?null:rx(e),w=s?s.w:p.w;return`<button class="it ex" data-a="act" data-v="${esc(e.id)}"><b>${esc(s?s.name:e.name)}</b><span class="r">${s?W(s.w,e.kind):w==null?'—':W(w,e.kind)}</span><span>${s?'✓ '+(s.ws?detalle(s,e.kind):reps(s.reps)):reps(p.t)}</span></button>`};
@@ -1101,6 +1105,7 @@ const exNow=()=>actual(S.act),putEx=(e)=>{const{id,...d}=e;put('ex',id,d)};
 const redraft=id=>{for(const k in S.draft)if((!id||k.endsWith('|'+id))&&!S.draft[k].done.some(Boolean))delete S.draft[k]};
 const A={
  fo(v){const[k,x]=v.split('|');S.fo[k]=k==='o'?x:+x},foapply(){const F=S.fo;ponObjetivo(F.o,F.n,F.min);S.fo=null;S.tab='hoy';scrollTo(0,0);toast(`✓ Plan de ${F.o} aplicado`)},
+ hoytipo(v){S.cd=null;A.ctipo(v);if(v==='ent'){S.day=null}},
  prisa(v){const k='prisa-'+date();put('state',k,raw.state[k]?.min===+v?null:{min:+v});redraft();S.act=null},
  exp(){exportar()},
  reloj(){enviarReloj()},ics(){recordar()},rever(){S.rev=!S.rev},rvir(){S.tab='rut';S.rev=true;scrollTo(0,0)},
