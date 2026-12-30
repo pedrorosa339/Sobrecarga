@@ -55,7 +55,15 @@ function frase(W,R){const casi=R.find(r=>!r.hecho&&r.quedan>0&&r.R.obj-r.n<=1&&r
   if(W.obj-W.n===1)return'Un entreno más y cierras la semana.';
   return W.n?`Ya llevas ${W.n}. Sigue así.`:'El primero de la semana es el que más cuesta.'}
 const filaReto=r=>`<div class="obj"><div class="row sp"><b>${r.R.t}</b><span>${r.hecho?'✓ Conseguido':r.quedan<=0?'Terminado':`${kg(r.n)} de ${r.R.obj} ${r.R.u}`}</span></div>${barra(Math.min(1,r.n/r.R.obj))}</div>`;
-const filaMeta=x=>`<div class="obj"><div class="row sp"><b>${esc(x.nombre)}</b><span>${x.p>=1?'✓ Conseguida':`${x.a==null?'—':kg(x.a)} → ${kg(x.m.obj)} ${x.u}`}</span></div>${barra(x.p)}</div>`;
+const filaMeta=x=>`<div class="obj"><div class="row sp"><b>${esc(x.nombre)}</b><span>${x.p>=1?'✓ Conseguida':`${x.a==null?'—':kg(x.a)} → ${kg(x.m.obj)} ${x.u}`}</span></div>${barra(x.p)}${x.p<1&&x.m.tipo==='ej'?`<p class="dim" style="margin:6px 0 0">${fecha(x)}</p>`:''}</div>`;
+// fecha estimada de una meta de carga: la tendencia de tus últimos pesos en ese ejercicio
+function fecha(x){const L=(historias().find(h=>h.name===x.m.ej)?.L||[]).filter(q=>q.w>0).slice(-10),dia=d=>(new Date(d+'T12:00')-new Date(L[0].date+'T12:00'))/864e5;
+  if(L.length<4||dia(L.at(-1).date)<21)return'Con 4 sesiones en 3 semanas te daré una fecha estimada.';
+  const n=L.length,mx=L.reduce((a,q)=>a+dia(q.date),0)/n,my=L.reduce((a,q)=>a+q.w,0)/n,num_=L.reduce((a,q)=>a+(dia(q.date)-mx)*(q.w-my),0),den=L.reduce((a,q)=>a+(dia(q.date)-mx)**2,0),m=den?num_/den:0;
+  const d=m>0?Math.ceil((x.m.obj-x.a)/m):0;
+  if(x.m.obj<x.a||m<=.005)return'Sin subidas en las últimas sesiones: todavía no hay fecha.';
+  if(d>365)return'A este ritmo, más de un año.';
+  return`A este ritmo, hacia ${new Date(Date.now()+d*864e5).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})}. Es una estimación.`}
 function tarjeta(){const W=semana(),R=retos().filter(r=>r.quedan>0),M=metas().filter(x=>x.p<1);
   return`<div class="card animo"><b>Tu semana</b><p>${frase(W,R)}</p>${R.slice(0,2).map(filaReto).join('')}${M.slice(0,2).map(filaMeta).join('')}
   <button class="link" data-a="qver">${R.length||M.length?'Ver retos y metas':'Ponte un reto o una meta'}</button></div>`}

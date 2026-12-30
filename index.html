@@ -264,15 +264,15 @@ function plan(ex,list,today,since){
     if(s.deload){ph=null;stall=low=0;if(o)o={...o,kind:'back',why:'Vuelves de la descarga: retoma donde lo dejaste.'};continue}
     if(gap>=42){ph=null;stall=low=0}
     const full=s.reps.length>=(s.n||ex.sets),prog=better(s,ph);
-    if(prog){if(full||!ph||s.w>ph.w){ph=s;stall=0}}else if(full&&!old)stall++;
+    if(prog){if(full||!ph||s.w>ph.w){ph=s;stall=0}}else if(full&&!old&&!s.suave)stall++;
     if(better(s,top)&&(full||!top)){if(top)fails=0;top=s}
-    low=!old&&s.reps[0]<(s.lo||ex.lo)?low+1:0;
+    low=!old&&!s.suave&&s.reps[0]<(s.lo||ex.lo)?low+1:0;
     const w=s.w,r=fill(s.reps),hi=effHi(ex,w),m=Math.min(...r);
     if(full&&Math.min(...s.reps)>=hi){
       const n=s.rir===3&&w>0&&2*ex.step/w<=.1?2:1,w1=placa(ex,w,n)??w+n*ex.step;
       const t=w>0?clamp(repsAt(w,m,w1),ex.lo,Math.max(ex.lo,ex.hi-1)):ex.lo;
       o={kind:'up',w:w1,t:Array(ex.sets).fill(t),why:`Llegaste a ${hi} en todas las series: sube el peso.`};
-    }else if(!old&&(stall>=3||(low>=2&&!prog))&&s.rir!==3){
+    }else if(!old&&!s.suave&&(stall>=3||(low>=2&&!prog))&&s.rir!==3){
       const w1=lighter(ex,w);fails++;
       const t=w1<w?clamp(repsAt(w,m,w1),ex.lo,ex.hi):Math.max(1,Math.floor(m*.8));
       o={kind:'reset',w:w1,t:Array(ex.sets).fill(t),why:(stall>=3?'Tres sesiones seguidas sin mejorar':'Dos sesiones por debajo del mínimo de repeticiones')+': baja un escalón y vuelve a subir.'};
@@ -347,7 +347,13 @@ function reparte(L,factor,min){const base=sum(L.map(e=>e.sets)),meta=Math.round(
   for(const suelo of[2,0])while(sobra()){let j=-1;for(let i=S_.length-1;i>=0;i--)if(S_[i]>suelo&&(j<0||(suelo&&S_[i]>S_[j])))j=i;if(j<0)break;S_[j]-=suelo?1:S_[j]}
   return L.map((e,i)=>({...e,sets:S_[i]})).filter(e=>e.sets>0)}
 // los ejercicios de una sesión tal y como tocan con el objetivo puesto
-function SESS(d,f=date()){const L=EXS(d),o=obj(),prisa=raw.state['prisa-'+f]?.min;if(!o&&!prisa)return L;
+function SESS(d,f=date()){const E_=raw.ses[f+'_'+d]?.e||{},ya=e=>E_[e.id]||Object.values(E_).some(x=>x.sub===e.id),sin=raw.state['sin-'+f]?.z||{};
+  let L=BASE_(d,f).filter(e=>!sin[e.z]||ya(e));
+  return L}
+// cuántas series quita el tiempo que has marcado
+function recorte(L){const min=raw.state['prisa-'+date()]?.min;if(!min)return'';const k='prisa-'+date(),v=raw.state[k];delete raw.state[k];const cuenta=l=>sum(l.map(e=>rx(e).t.length)),todo=cuenta(SESS(S.day));raw.state[k]=v;
+  const n=todo-cuenta(L);return`<p class="dim">${n>0?`Recortada a ${min} minutos: ${n} ${n===1?'serie':'series'} menos. Se quedan los primeros ejercicios, que son los principales.`:`Cabe entera en ${min} minutos.`}</p>`}
+function BASE_(d,f){const L=EXS(d),o=obj(),prisa=raw.state['prisa-'+f]?.min;if(!o&&!prisa)return L;
   const R=reparte(L,OBJ[o?.o]?.[0]??1,prisa||o?.min),E=raw.ses[f+'_'+d]?.e||{},hecho=e=>E[e.id]||Object.values(E).some(x=>x.sub===e.id);
   return L.map(e=>R.find(x=>x.id===e.id)||(hecho(e)?e:null)).filter(Boolean)}
 const grupo=n=>{const t=sinTildes(n);return/abdomen|lumbar|plancha|pallof|bicho|perro|crunch/.test(t)?'core':/prensa|cuadriceps|femoral|gemelo|hip thrust|peso muerto|abducc|sentadilla|zancada|puente/.test(t)?'pierna':/jalon|remo|curl|posterior|rotacion externa|dominad|face/.test(t)?'tiron':'empuje'};
@@ -405,10 +411,14 @@ function objetivo(){const o=obj(),F=S.fo||(S.fo={o:o?.o||'Recomposición',n:o?.d
   <div class="card"><h3>Así quedaría</h3><p>${series} series a la semana${x?`, ${x.kcal} kcal y ${x.p} g de proteína al día`:''}.</p>${series<deseadas-3?`<p class="dim">Con ese tiempo no caben las ${deseadas} series del objetivo: se mantienen los primeros ejercicios de cada día.</p>`:''}
   ${dias.map(({d,L})=>`<details class="plegable objdia"><summary><span><b>${esc(d.nombre||'')}</b><small>${sum(L.map(e=>e.sets))} series, ${L.length} ejercicios</small></span></summary><div>${L.map(e=>`<p class="row sp"><span>${esc(e.name)}</span><span>${e.sets} × ${e.lo} a ${e.hi}</span></p>`).join('')}</div></details>`).join('')}</div>
   ${series?'<button class="go" data-a="foapply">Aplicar</button>':'<p class="note">Añade ejercicios en Rutina para poder aplicar un objetivo.</p>'}<p class="dim">No se borra nada: tus ejercicios, pesos e historial se conservan y puedes volver atrás cuando quieras.</p>`]}
-function rx(ex){let p=plan(ex,hist(ex.id,date()),date(),raw.state.plan?.from);if(cur()?cur().deload:dlOn(date()))p=light(ex,p);
+function rx(ex,normal){let p=plan(ex,hist(ex.id,date()),date(),raw.state.plan?.from);if(cur()?cur().deload:dlOn(date()))p=light(ex,p);
   const P=raw.state.plan;if(P?.rampa&&ex.sets>=3&&days(P.from,date())<P.rampa*7)p={...p,t:p.t.slice(0,ex.sets-1)};
   const n=ex.z?dolorDe(ex.z,date()):0;
   if(n===1&&p.w)p={...p,w:placa(ex,p.w*.75,0)??Math.round(p.w*.75/ex.step)*ex.step,why:`Dolor de ${ex.z.toLowerCase()} 4 o 5: un 25 % menos de peso o menos recorrido.`};
+  // día suave: se repite el último peso, sin subir
+  const suave=!normal&&raw.state['suave-'+date()]?.on;
+  if(suave&&p.kind==='up'&&p.last)p={...p,w:p.last.w,t:Array(ex.sets).fill(0).map((_,i)=>p.last.reps[i]??p.last.reps.at(-1)),why:'Sesión suave: repite el peso y deja 3 repeticiones sin hacer.'};
+  if(suave&&p.t.length>1)p={...p,t:p.t.slice(0,-1)};
   if(n===2)p={...p,why:`Dolor de ${ex.z.toLowerCase()} por encima de 5, hinchazón, bloqueo o fallo: no hagas este ejercicio y consulta.`};
   return p}
 function planCard(){const P=raw.state.plan;if(!P)return'';const w=Math.floor(days(P.from,today())/7)+1;
@@ -455,7 +465,7 @@ function guardar(ex){const d=draft(ex),I=d.done.map((x,i)=>x?i:-1).filter(i=>i>=
   const ws=I.map(i=>num(d.ws[i])),w=Math.max(...ws),r=I.map(i=>d.reps[i]);
   const s=cur()||{date:date(),day:S.day,dayName:raw.days[S.day].name,ts:Date.now(),deload:dlOn(date()),e:{}};
   const o=ex.sub||ex.id,E=Object.fromEntries(Object.entries(s.e).filter(([k,v])=>k!==o&&v.sub!==o));
-  put('ses',sid(),{...s,src:undefined,e:{...E,[ex.id]:{name:ex.name,w,reps:r,...(ws.some(x=>x!==w)?{ws}:{}),rir:d.rir,n:rx(ex).t.length,lo:ex.lo,...(ex.sub?{sub:ex.sub,kind:ex.kind}:{})}}});
+  put('ses',sid(),{...s,src:undefined,e:{...E,[ex.id]:{name:ex.name,w,reps:r,...(ws.some(x=>x!==w)?{ws}:{}),rir:d.rir,n:rx(ex).t.length,lo:ex.lo,...(raw.state['suave-'+date()]?.on?{suave:true}:{}),...(ex.sub?{sub:ex.sub,kind:ex.kind}:{})}}});
   delete S.draft[sid()+'|'+ex.id];return true}
 // Series marcadas que aún no se han guardado
 const pendientes=L=>L.map(e=>actual(e.id)).filter(e=>{const d=S.draft[sid()+'|'+e.id];return d?.u&&d.done.some(Boolean)});
@@ -736,7 +746,7 @@ const claveNota=n=>'nota-'+sinTildes(n).replace(/[^a-z0-9]+/g,'-');
 function nota(ex){return`<div class="antes"><label for="nota">Tu ajuste</label><input id="nota" data-k="${esc(claveNota(ex.name))}" autocomplete="off" maxlength="80" placeholder="Asiento, agarre…" value="${esc(raw.state[claveNota(ex.name)]?.t||'')}" style="margin:0;flex:1;min-width:0"></div>`}
 // lo que toca la próxima vez, sesión a sesión
 function proximaView(){const G=[['Subir peso',p=>p.kind==='up'],['Bajar o descargar',p=>['reset','gap','deload'].includes(p.kind)]],vistos=new Set(),L=[];
-  for(const d of DAYS().filter(d=>!d.off))for(const e of EXS(d.id)){if(vistos.has(e.name)||!hist(e.id).length)continue;vistos.add(e.name);L.push({e,p:rx(e),ult:hist(e.id).at(-1)})}
+  for(const d of DAYS().filter(d=>!d.off))for(const e of EXS(d.id)){if(vistos.has(e.name)||!hist(e.id).length)continue;vistos.add(e.name);L.push({e,p:rx(e,true),ult:hist(e.id).at(-1)})}
   if(!L.length)return'<p class="dim">Aparece cuando guardes tu primer entreno.</p>';
   const resto=L.filter(x=>!G.some(([,f])=>f(x.p)));
   return G.map(([t,f])=>{const l=L.filter(x=>f(x.p));return l.length?`<h2>${t} (${l.length})</h2><div class="list">${l.map(({e,p,ult})=>`<div class="it"><b>${esc(e.name)}</b><span class="r">${ult.w===p.w?'':W(ult.w,e.kind)+' a '}${p.w==null?'':W(p.w,e.kind)}</span></div>`).join('')}</div>`:''}).join('')+
@@ -756,10 +766,29 @@ function avisoDia(){if(date()!==today()||cur())return'';const x=proximo(today())
   return`<div class="note"><p><b>Hoy toca ${tp==='fun'?'funcional':'descanso'}.</b> Lo siguiente: ${esc(x.d.name)}.</p></div>`}
 function avisoNube(){if(!GH?.sucio||!(GH.conflicto||GH.error&&Date.now()-GH.sucio>6e5))return'';
   return`<div class="note row sp"><span><b>La copia no se está subiendo.</b> Lo tuyo está guardado en este móvil.</span><button data-a="tab" data-v="ajustes">Ver</button></div>`}
-function aviso(L){const n=avisoNube();if(n)return n;const t=today();for(const z of ZONAS()){const v=dolorDe(z,t);if(v)return`<div class="note"><b>${esc(z)}: dolor ${v===1?'4 o 5':'por encima de 5'}.</b> ${v===1?'He bajado el peso de lo que la carga.':'No la cargues y consulta.'}</div>`}
+function aviso(L){const n=avisoNube();if(n)return n;const t=today();
   if(dlOn(t))return`<div class="note row sp"><span><b>Descarga</b> hasta el ${fd(raw.state.deload.until)}.</span><button data-a="dl0">Terminar</button></div>`;
   const st=stuck();if(st)return`<div class="note"><p><b>${st} ejercicios atascados a la vez.</b> Una semana ligera puede ayudar.</p><button data-a="dl1">Empezar 7 días de descarga</button></div>`;
+  const par=estancados().length;if(par)return`<div class="note row sp"><span><b>${par} ${par===1?'ejercicio estancado':'ejercicios estancados'}.</b></span><button data-a="verpar">Ver propuesta</button></div>`;
   return GH?.ok?'':avisoCopia()}
+// dormir poco y molestias: propone ajustar la sesión de hoy, sin hacerlo por su cuenta
+function ajusteHoy(){const t=today(),g=llegada(),su=raw.state['salud-'+t]?.sueno,suave=raw.state['suave-'+t]?.on,sin=raw.state['sin-'+t]?.z||{};let m='';
+  if(suave)m+=`<div class="note"><p><b>Sesión suave:</b> una serie menos y sin subir peso.</p><button data-a="suave">Quitar el ajuste</button></div>`;
+  else if(g?.nivel==='suave'||(su&&su<6))m+=`<div class="note"><p><b>${su&&su<6?`Has dormido ${kg(su)} h.`:'Hoy vienes justo.'}</b> Puedo quitar una serie por ejercicio y no subir peso.</p><button data-a="suave">Ajustar la sesión</button></div>`;
+  for(const z of ZONAS()){const v=dolorDe(z,t),Z=esc(z.toLowerCase());if(sin[z])m+=`<div class="note row sp"><span>Hoy sin lo que carga: <b>${Z}</b>.</span><button data-a="sinz" data-v="${ZONAS().indexOf(z)}">Volver a ponerlo</button></div>`;
+    else if(v)m+=`<div class="note"><p><b>${esc(z)}: dolor ${v===1?'4 o 5':'por encima de 5'}.</b> ${v===1?'He bajado el peso de lo que la carga.':'No la cargues y consulta.'}</p><button data-a="sinz" data-v="${ZONAS().indexOf(z)}">Quitar hoy lo que la carga</button></div>`}
+  return m}
+// ejercicios que llevan varias sesiones sin mejorar, con un cambio concreto
+const estancados=()=>{const vistos=new Set();return activos().map(e=>({e,s:status(e)})).filter(({e,s})=>{if(vistos.has(e.name)||!s.h.length||days(s.h.at(-1).date,today())>21||e.fix===s.h.at(-1).date)return false;vistos.add(e.name);return s.p.kind==='reset'||s.p.stall>=2})};
+function parados(){const L=estancados();if(!L.length)return'<p class="dim">Ningún ejercicio estancado. Te avisaré tras dos sesiones seguidas sin mejorar.</p>';
+  return`<h2>Estancados (${L.length})</h2>${L.map(({e,s})=>`<div class="card"><b>${esc(e.name)}</b><p class="dim">${s.p.kind==='reset'?'Toca bajar un escalón y volver a subir.':`${s.p.stall} sesiones sin mejorar.`} Si vuelve a pararse, cambia el estímulo:</p><div class="row">${e.sets<5?`<button data-a="par-set" data-v="${esc(e.id)}">Una serie más</button>`:''}<button data-a="par-rng" data-v="${esc(e.id)}">${e.lo>=8?'Pasar a 5 a 8 reps':'Pasar a 10 a 15 reps'}</button></div></div>`).join('')}`}
+function cambiaEstimulo(id,que){const e=raw.ex[id],h=hist(id).at(-1);put('ex',id,{...e,...que(e),fix:h.date});redraft(id);toast('✓ Cambio aplicado')}
+// ¿rindes más cuando duermes 7 horas o más?
+function suenoView(){const desde=raw.state.plan?.from||'',D={};
+  for(const x of historias())for(let i=1;i<x.L.length;i++){const q=x.L[i];if(q.date<desde||!x.L[i-1].f||!raw.state['salud-'+q.date]?.sueno)continue;(D[q.date]=D[q.date]||[]).push(q.f>x.L[i-1].f*1.005?1:0)}
+  const G=[['7 horas o más',v=>v>=7],['Menos de 7 horas',v=>v<7]].map(([t,f])=>{const L=Object.entries(D).filter(([d])=>f(raw.state['salud-'+d].sueno));return{t,n:L.length,p:L.length?Math.round(100*media(L.flatMap(x=>x[1]))):0}});
+  if(G.some(g=>g.n<3))return`<p class="dim">Para compararlo necesito 3 entrenos con cada tipo de noche, con ejercicios ya repetidos. Llevas ${G[0].n} con 7 horas o más y ${G[1].n} con menos.</p>`;
+  return`<div class="list">${G.map(g=>`<div class="it"><b>${g.t}</b><span class="r">${g.p} %</span><span>de ejercicios mejorados, en ${g.n} entrenos</span></div>`).join('')}</div><p class="dim">Son pocos datos y hay más factores: tómalo como pista.</p>`}
 // ---------- cómo llegas hoy: VFC, sueño, Body Battery y pulso del reloj. Umbrales propios, orientativos
 function llegada(){const t=today(),x=raw.state['reloj-'+t]||{},su=raw.state['salud-'+t]?.sueno,P=[...Array(14)].map((_,i)=>raw.state['reloj-'+addDays(t,-i-1)]?.pulso).filter(Boolean),base=P.length>=5?sum(P)/P.length:null;
   if(!x.vfc&&!x.nota&&!x.bateria)return null;
@@ -819,13 +848,13 @@ function hoy(){const D=DAYS();if(!raw.days[S.day])S.day=nextDay();const L=SESS(S
   if(!S.date&&revToca())m+=`<div class="note row sp"><span>Toca revisar el plan de 4 semanas.</span><button data-a="rvir">Revisar</button></div>`;
   if(hoy_){finDescarga();m+=consejoObj()}
   if(hoy_&&!C_){const tp=tipoHoy(today());m+=`<div class="tabs" role="group" aria-label="Qué haces hoy">${[['ent','Entreno'],['fun','Funcional'],['des','Descanso']].map(([k,n])=>`<button data-a="hoytipo" data-v="${k}" aria-pressed="${tp===k}">${n}</button>`).join('')}</div>`}
-  if(hoy_&&!fin)m+=anillos();
+  if(hoy_&&!fin){m+=anillos();if(tipoHoy(today())==='ent')m+=ajusteHoy()}
   const chips=`<div class="chips" role="group" aria-label="Sesión">${D.filter(d=>!P||!d.off||d.extra||d.id===S.day).map(d=>`<button data-a="day" data-v="${esc(d.id)}" aria-pressed="${d.id===S.day}">${esc(d.name)}</button>`).join('')}</div>`;
   const fila=e=>{const s=guardado(e.id),p=s?null:rx(e),w=s?s.w:p.w;return`<button class="it ex" data-a="act" data-v="${esc(e.id)}"><b>${esc(s?s.name:e.name)}</b><span class="r">${s?W(s.w,e.kind):w==null?'—':W(w,e.kind)}</span><span>${s?'✓ '+(s.ws?detalle(s,e.kind):reps(s.reps)):reps(p.t)}</span></button>`};
   const faltan=L.filter(e=>!guardado(e.id)),primeros=(faltan.length?faltan:L).slice(0,3),ver=S.todosEj===S.day?L:primeros;
   const tarjeta=`<div class="sesion"><h2>${esc(raw.days[S.day]?.name.replace(/ \(.*\)$/,''))}</h2><p>${!L.length?'Sin ejercicios. Añádelos en Rutina.':n?`${n} de ${L.length} ejercicios`:`${L.length} ejercicios, unos ${min} minutos`}</p>${n?`<div class="bar"><i style="width:${n/L.length*100}%"></i></div>`:''}
     ${ver.map(fila).join('')}${L.length>primeros.length?`<button class="link vermas" data-a="todosej">${S.todosEj===S.day?'Ver menos':`Ver los ${L.length} ejercicios`}</button>`:''}
-    ${L.length&&!fin&&!C_?`<p class="row prisa"><span class="dim">¿Con prisa?</span>${[30,45,60].map(v=>`<button data-a="prisa" data-v="${v}" aria-pressed="${raw.state['prisa-'+date()]?.min===v}">${v} min</button>`).join('')}</p>`:''}
+    ${L.length&&!fin&&!C_?`<p class="row prisa"><span class="dim" style="width:100%">¿Cuánto tiempo tienes?</span>${[30,40,45,60].map(v=>`<button data-a="prisa" data-v="${v}" aria-pressed="${raw.state['prisa-'+date()]?.min===v}">${v} min</button>`).join('')}</p>${recorte(L)}`:''}
     ${L.length&&!fin?`<button class="go" data-a="start">${C_||pendientes(L).length?'Continuar':'Empezar'}</button>`:''}</div>`;
   if(fin)m+=logroCard(C_)+chips+tarjeta;
   else{m+=chips+tarjeta;if(C_||pendientes(L).length)m+=`<p style="text-align:center"><button class="link" data-a="fin">Terminar y guardar sesión</button></p>`}
@@ -939,7 +968,7 @@ function progreso(){
   if(S.ps==='retos'||S.ps==='inf'){S.mas='pr-'+S.ps;S.ps='res'}
   if(S.ps==='body')return[irCal,segm()+C.tendencia()+escalas()+cuerpoView()];
   if(S.ps!=='ex'){const[arriba,resto]=logros(),[i0,f0]=semanaInforme(),listo=(wd(today())>=5)&&SES().some(x=>x.date>=i0&&x.date<=f0);
-    return[irCal,segm()+arriba+plegable('pr-retos','Retos y metas',M.vista())+plegable('pr-sem','Semana y recuperación',semanaView())+plegable('pr-prox','Qué subir la próxima vez',proximaView())+plegable('pr-inf',listo?'Informe semanal <small class="nuevo">listo</small>':'Informe semanal',informe())+(resto?plegable('pr-log','Récords y mejoras',resto+C.resumenNutri()):C.resumenNutri())+X.botonMes()]}
+    return[irCal,segm()+arriba+plegable('pr-retos','Retos y metas',M.vista())+plegable('pr-sem','Semana y recuperación',semanaView())+plegable('pr-prox','Qué subir la próxima vez',parados()+proximaView())+plegable('pr-sueno','Sueño y rendimiento',suenoView())+plegable('pr-inf',listo?'Informe semanal <small class="nuevo">listo</small>':'Informe semanal',informe())+(resto?plegable('pr-log','Récords y mejoras',resto+C.resumenNutri()):C.resumenNutri())+X.botonMes()]}
   // cada ejercicio una sola vez, aunque esté en varios días: manda el que tiene el registro más reciente
   const ult=e=>hist(e.id).at(-1)?.date||'',U=new Map();for(const e of activos()){const k=llano(e.name),o=U.get(k);if(!o||ult(e)>ult(o))U.set(k,e)}
   const X_=[...U.values()],H=X_.filter(e=>ult(e));if(!H.some(e=>e.id===S.sel))S.sel=H[0]?.id;
@@ -1230,6 +1259,10 @@ const A={
  check(){S.check=true;scrollTo(0,0)},nocheck(){S.check=false},
  sl(v){const k='salud-'+today();put('state',k,{...(raw.state[k]||{}),sueno:+v});redraft()},
  empezar(){S.check=false;const L=SESS(S.day);S.act=(L.find(e=>!guardado(e.id))||L[0])?.id;scrollTo(0,0)},
+ suave(){const k='suave-'+today();put('state',k,raw.state[k]?.on?null:{on:true});redraft();S.act=null;elegirHoy()},
+ sinz(i){const z=ZONAS()[i],k='sin-'+today(),o=raw.state[k]?.z||{};put('state',k,{z:{...o,[z]:!o[z]}});redraft();S.act=null;elegirHoy()},
+ verpar(){S.tab='prog';S.ps='res';S.mas='pr-prox';scrollTo(0,0)},
+ 'par-set'(id){cambiaEstimulo(id,e=>({sets:e.sets+1}))},'par-rng'(id){cambiaEstimulo(id,e=>e.lo>=8?{lo:5,hi:8}:{lo:10,hi:15})},
  'fix-set'(){const e=exNow(),p=rx(e);putEx({...e,sets:e.sets+1,fix:p.last.date});redraft(e.id)},
  'fix-rng'(){const e=exNow(),p=rx(e);putEx({...e,...(e.lo>=8?{lo:5,hi:8}:{lo:10,hi:15}),fix:p.last.date});redraft(e.id)},
  dl1(){const t=today(),u=new Date();u.setDate(u.getDate()+7);put('state','deload',{from:t,until:iso(u)});for(const k in S.draft)if(!S.draft[k].done.some(Boolean))delete S.draft[k];S.tab='hoy';scrollTo(0,0)},
