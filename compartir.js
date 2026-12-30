@@ -1,6 +1,6 @@
 // Compartir: tarjetas de sesión, semana, mes, progreso y récord, en varios formatos y fondos. Todo se dibuja en el móvil.
 window.Compartir=function(c){
-const{S,raw,esc,kg,today,addDays,wd,fd,SES,DAYS,hist,pt,kilos,musculos,calientes,logroDe,racha,nivelZona,toast,LS,sum,activos,datosMes,mesDe}=c;
+const{S,raw,esc,kg,today,addDays,wd,fd,SES,DAYS,dowDe,hist,pt,kilos,musculos,calientes,logroDe,racha,nivelZona,toast,LS,sum,activos,datosMes,mesDe}=c;
 const nf=n=>new Intl.NumberFormat('es-ES').format(Math.round(n)),limpio=n=>n.replace(/ \(.*\)$/,''),mayus=t=>t[0].toUpperCase()+t.slice(1);
 const FMT={historia:['Historia',1080,1920],post:['Publicación',1080,1350],cuadro:['Cuadrado',1080,1080]};
 const FONDO={negro:'Negro',claro:'Claro',volt:'Lima',foto:'Tu foto',trans:'Sin fondo'};
@@ -21,7 +21,7 @@ function tSesion(s,lista){const E=Object.values(s.e||{}),L=logroDe(s),n=series([
     texto:`${nombreSes(s)}, ${fd(s.date)}\n${filas(s).map(([a,b])=>`• ${a}: ${b}`).join('\n')}\n${P.oc?'':nf(vol([s]))+' kg movidos en '}${n} series`};
   if(lista)return{...base,titulo:nombreSes(s),lista:filas(s)};
   return P.oc?{...base,cifra:String(n),uni:'series',titulo:nombreSes(s),hot:L.hot}:{...base,cifra:L.cifra,uni:L.uni,titulo:L.cifra[0]==='+'?limpio(L.titulo):`movidos en ${nombreSes(s)}`,hot:L.hot,...(L.cifra[0]==='+'?{}:{stats:[[sum(E.flatMap(e=>e.reps)),'repeticiones'],...base.stats.slice(1)]})}}
-function tSemana(ini){const fin=addDays(ini,6),L=SES().filter(s=>s.date>=ini&&s.date<=fin),D=new Set(L.map(s=>s.date)),plan=DAYS().filter(d=>!d.off).length,n=D.size,esta=ini===addDays(today(),-wd(today())),r=esta?racha():0;
+function tSemana(ini){const fin=addDays(ini,6),L=SES().filter(s=>s.date>=ini&&s.date<=fin),D=new Set(L.map(s=>s.date)),R=DAYS().filter(d=>!d.off&&!d.extra),plan=new Set(R.map(dowDe).filter(x=>x>=0&&x!=null)).size||Math.min(5,R.length),n=D.size,esta=ini===addDays(today(),-wd(today())),r=esta?racha():0;
   const tercero=r>1?[r,'semanas seguidas']:[new Set(L.flatMap(s=>Object.values(s.e||{}).map(e=>e.name))).size,'ejercicios'];
   return{fecha:`${fd(ini)} a ${fd(fin)}`,cifra:String(n),uni:plan>=n&&plan?`de ${plan}`:n===1?'día':'días',titulo:esta?'Mi semana de entreno':'Una semana de entreno',dias:[0,1,2,3,4,5,6].map(i=>D.has(addDays(ini,i))),
     hot:calientes(L.flatMap(s=>Object.values(s.e||{}).map(e=>e.name))),stats:[P.oc?[sum(L.flatMap(s=>Object.values(s.e||{}).flatMap(e=>e.reps))),'repeticiones']:[nf(vol(L)),'kg movidos'],[series(L),'series'],tercero],

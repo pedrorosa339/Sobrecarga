@@ -1183,7 +1183,7 @@ const diaEntreno=f=>{const L=SES().filter(s=>s.date===f);
   if(L.length)return{hecho:true,nombre:L.map(s=>s.dayName).join(' + '),series:sum(L.map(s=>sum(Object.values(s.e||{}).map(e=>e.reps.length))))};
   const id=f===today()?nextDay():null,d=raw.days[id];return d?{hecho:false,nombre:d.name,series:sum(SESS(id,f).map(e=>e.sets))}:null};
 const X=Extras({S,raw,put,esc,kg,num,today,addDays,SES,EXS,hist,pesoMax,historias,musculos,MUS,silueta,calientes,cuerpos,draft,sid,guardado,actual,toast,render,sum,uid,LS,compartir:{mes:d=>Z.mes(d),record:o=>Z.record(o)},TPL,sinTildes});
-const Z=Compartir({S,raw,esc,kg,num,today,addDays,wd,fd,SES,DAYS,hist,pt,kilos,musculos,calientes,logroDe,racha,nivelZona,toast,LS,sum,sinTildes,activos,datosMes:X.datosMes,mesDe:X.mesDe});Object.assign(A,Z.A);
+const Z=Compartir({S,raw,esc,kg,num,today,addDays,wd,fd,SES,DAYS,dowDe,hist,pt,kilos,musculos,calientes,logroDe,racha,nivelZona,toast,LS,sum,sinTildes,activos,datosMes:X.datosMes,mesDe:X.mesDe});Object.assign(A,Z.A);
 const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render,diaEntreno,semanaHecha});Object.assign(A,C.A,X.A);
 const M=Metas({S,raw,put,esc,kg,num,today,addDays,wd,SES,DAYS,historias,pesoMax,kilos,medidasDe,cumplido:d=>C.cumplido(d),uid,toast,fd,dowDe,A});Object.assign(A,M.A);
 function bump(k){const e=exNow(),d=draft(e);d.u=1;ponPeso(d,S.c??0,kg(Math.max(0,(num(d.ws[S.c??0]??d.w)??(e.kind==='barra'?20:0))+k*e.step)))}
