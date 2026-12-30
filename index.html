@@ -223,6 +223,10 @@ button.barra i{display:block;width:100%;border-radius:5px;background:var(--line)
 .fin-caja{background:#141416;border-radius:18px;padding:12px 16px;text-align:left;margin:4px 0}.fin-caja h3{margin:2px 0 4px}#animo .fin-caja p{display:flex;justify-content:space-between;gap:12px;margin:8px 0;color:#f5f5f7}.fin-caja p b{font-weight:500}.fin-caja p span{color:#a1a1a8;text-align:right}
 .fin-caja p.sube span{color:#d8ff1f;font-weight:600;white-space:nowrap}#animo .oro2 p{display:block}.oro2 p span{display:block;text-align:left;color:#ffc23d}
 body:has(#animo) .toast{display:none}
+#buscar{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:calc(10px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom))}body.buscando{overflow:hidden}
+.b-barra{display:flex;gap:8px;align-items:center;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:1}.b-barra input{flex:1;min-width:0}.b-barra .link{flex:none}
+#buscar .it{width:100%}#buscar h3{margin:18px 2px 8px}.b-ej{display:flex;align-items:center}.b-ej .it{flex:1;min-width:0}.b-ej+.b-ej{border-top:1px solid var(--line)}.b-como{flex:none;width:44px;height:44px;padding:0;margin-right:10px;border-radius:50%;background:var(--soft);font-size:13px}
+.top .row .b-lupa{flex:none}
 @media (prefers-reduced-motion:reduce){.entra main>*,.entra .anillo circle{animation:none}}
 @media (prefers-reduced-motion:reduce){.capa *{animation:none!important}.confeti{display:none}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
@@ -294,7 +298,7 @@ const light=(ex,p)=>p.w==null?p:{...p,kind:'deload',w:lighter(ex,p.w),t:Array(Ma
 /*END*/
 </script>
 <script src="cuerpo.js"></script><script src="comida.js"></script>
-<script src="extras.js"></script><script src="compartir.js"></script><script src="tecnica.js"></script><script src="metas.js"></script>
+<script src="extras.js"></script><script src="compartir.js"></script><script src="tecnica.js"></script><script src="metas.js"></script><script src="buscar.js"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),
  kg=v=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(v),
@@ -1155,7 +1159,7 @@ function rutina(){const F=S.form,form=()=>`<div class="note"><label for="f-name"
     return`<details class="plegable dia" data-mas="${esc(k)}" ${abierto?'open':''}><summary><span><b>${esc(d.name)}</b><small>${n} ${n===1?'ejercicio':'ejercicios'}${d.off?', fuera de la rotación':fij!=null?', '+DOW[fij].toLowerCase():''}</small></span></summary><div>${EXS(d.id).map(e=>F?.id===e.id?form():`<button class="it" data-a="fopen" data-v="${esc(e.id)}"><b>${esc(e.name)}</b><span class="r">${e.sets} × ${e.lo} a ${e.hi}</span><span>${KIND[e.kind]||''}</span><span class="r">+${kg(e.step)} kg</span></button>`).join('')}${F&&!F.id&&F.day0===d.id?form():`<p><button data-a="fnew" data-v="${esc(d.id)}">Añadir ejercicio</button></p>`}<p style="margin-bottom:0"><button class="link" data-a="dren" data-v="${esc(d.id)}">${S.ren===d.id?'Cerrar':'Cambiar nombre o día'}</button></p>${S.ren===d.id?`<label for="dn">Nombre del día</label><input id="dn" data-dn="${esc(d.id)}" value="${esc(d.name)}"><p class="dim">Día fijo de la semana</p><div class="chips">${['Sin día',...DOW].map((n,i)=>`<button data-a="dow" data-v="${esc(d.id)}|${i-1}" aria-pressed="${(dowDe(d)??-1)===i-1}">${n}</button>`).join('')}</div><p><button data-a="doff" data-v="${esc(d.id)}">${d.off?'Volver a la rotación':'Quitar de la rotación'}</button></p><p><button data-a="ddel" data-v="${esc(d.id)}">${S.del===d.id?'¿Seguro? Se borra con sus ejercicios':'Borrar día'}</button></p>`:''}</div></details>`}).join('')+`<div class="row" style="margin-top:14px"><button data-a="dadd">Añadir día</button>${dlOn(today())?'<button data-a="dl0">Terminar la descarga</button>':'<button data-a="dl1">Empezar descarga</button>'}</div>`+(P?plegable('plan','Notas del plan',`<p><b>${w<=4?`Semana ${w} de 4.`:'Plan de 4 semanas terminado.'}</b> ${esc(w<=4?P.semanas[Math.min(w,P.semanas.length)-1]:P.fin)}</p>`+(P.notas||[]).map(t=>`<p class="dim">${esc(t)}</p>`).join('')):'');
   return[`<div class="top"><h1>Rutina</h1><button class="icono" data-a="tab" data-v="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button></div>`,objCard()+revCard()+m]}
 
-const ajustes=()=>['<button class="link" data-a="tab" data-v="rut">‹ Rutina</button><h1>Ajustes</h1>',copia()+recCard()+'<p><button class="link" data-a="tab" data-v="guia">Cómo decide la app ›</button></p>'];
+const ajustes=()=>['<button class="link" data-a="tab" data-v="rut">‹ Rutina</button><h1>Ajustes</h1>',copia()+recCard()+`<div class="card"><h3>Al abrir la app</h3><div class="tabs" role="group">${[['','Lo que toca'],['hoy','Siempre Hoy']].map(([v,t])=>`<button data-a="abrir" data-v="${v}" aria-pressed="${(LS.get('sp-abrir')||'')===v}">${t}</button>`).join('')}</div><p class="dim">Lo que toca: Hoy hasta después de tu hora de entrenar; el resto del día, Comida.</p></div>`+'<p><button class="link" data-a="tab" data-v="guia">Cómo decide la app ›</button></p>'];
 
 const guia=()=>['<h1>Cómo decide</h1><p>Primero más repeticiones, luego más peso.</p>',`
 <h2>Las reglas</h2><ol><li><b>Suma una repetición.</b> Con el mismo peso, busca una más que la última vez.</li><li><b>Sube el peso</b> cuando todas las series lleguen al máximo del rango. Si el salto supera el 10 % del peso, pide dos repeticiones extra antes.</li><li><b>Si te sobraban 3 o más</b>, el problema es de esfuerzo: pide una más en cada serie.</li><li><b>Tres sesiones sin mejorar</b>, o dos por debajo del mínimo: baja cerca de un 10 % y vuelve a subir.</li><li><b>Si se atasca otra vez</b> sin superar tu marca, propone una serie más, o cambiar el rango si ya haces cinco.</li><li><b>Si se atasca a la vez la mitad de tus ejercicios</b>, propone 7 días de descarga.</li></ol>
@@ -1213,13 +1217,14 @@ function render(){const has=DAYS().length,tab=S.tab==='guia'||S.tab==='ajustes'|
   document.body.classList.toggle('wk',has>0&&S.tab==='hoy'&&!!(S.act||S.check));
   // solo se anima al cambiar de pantalla, no en cada redibujado
   const vista=[S.tab,S.ps,S.act,!!S.check].join('|');app.classList.toggle('entra',vista!==S.vistaAnt);S.vistaAnt=vista;
-  app.innerHTML=`<header><div class="w">${h}</div></header><main class="w">${m}</main>`;barraVolver();chart();keep();C.after();tick();}
+  app.innerHTML=`<header><div class="w">${h}</div></header><main class="w">${m}</main>`;barraVolver();chart();keep();B.boton(S.tab);C.after();tick();}
 const typing=()=>/^(INPUT|SELECT)$/.test(document.activeElement?.tagName);
 let late=false;const soft=()=>{if(typing())late=true;else{late=false;render()}};
 document.addEventListener('focusout',()=>setTimeout(()=>late&&soft(),250));
 const exNow=()=>actual(S.act),putEx=(e)=>{const{id,...d}=e;put('ex',id,d)};
 const redraft=id=>{for(const k in S.draft)if((!id||k.endsWith('|'+id))&&!S.draft[k].done.some(Boolean))delete S.draft[k]};
 const A={
+ abrir(v){LS.set('sp-abrir',v)},
  fo(v){const[k,x]=v.split('|');S.fo[k]=k==='o'?x:+x},foapply(){const F=S.fo;ponObjetivo(F.o,F.n,F.min);S.fo=null;S.tab='hoy';scrollTo(0,0);toast(`✓ Plan de ${F.o} aplicado`)},
  hoytipo(v){S.cd=null;A.ctipo(v);if(v==='ent'){S.day=null}else put('state','elige-'+today(),null);elegirHoy()},
  prisa(v){const k='prisa-'+date();put('state',k,raw.state[k]?.min===+v?null:{min:+v});redraft();S.act=null;elegirHoy()},
@@ -1287,6 +1292,12 @@ const diaEntreno=f=>{const L=SES().filter(s=>s.date===f);
 const X=Extras({S,raw,put,esc,kg,num,today,addDays,SES,EXS,hist,pesoMax,historias,musculos,MUS,silueta,calientes,cuerpos,draft,sid,guardado,actual,toast,render,sum,uid,LS,compartir:{mes:d=>Z.mes(d),record:o=>Z.record(o)},TPL,sinTildes});
 const Z=Compartir({S,raw,esc,kg,num,today,addDays,wd,fd,SES,DAYS,dowDe,hist,pt,kilos,musculos,calientes,logroDe,racha,nivelZona,toast,LS,sum,sinTildes,activos,datosMes:X.datosMes,mesDe:X.mesDe});Object.assign(A,Z.A);
 const TEC=Tecnica({esc,M:X.M,clave:X.clave,capa:X.capa,musculos,MUS,silueta,sinTildes});Object.assign(A,TEC.A);
+const B=Buscar({esc,llano:sinTildes,
+  ejercicios:()=>{const ult=e=>hist(e.id).at(-1)?.date||'',U=new Map();for(const e of activos()){const k=sinTildes(e.name),o=U.get(k);if(!o||ult(e)>ult(o))U.set(k,e)}return[...U.values()].sort((a,b)=>ult(b).localeCompare(ult(a))||a.name.localeCompare(b.name,'es'))},
+  comida:q=>C.buscar(q),ultima:e=>{const u=hist(e.id).at(-1);return u?`${fd(u.date)}: ${detalle(u,e.kind)}`:''},
+  verProgreso:e=>{S.tab='prog';S.ps='ex';S.sel=e.id;S.q='';S.act=null;S.f=null;render();scrollTo(0,0)},
+  verTecnica:e=>{const u=hist(e.id).at(-1);document.activeElement?.blur();TEC.como(e,GUIA.find(x=>x[0].test(sinTildes(e.name))),u?`Tu última vez: ${detalle(u,e.kind)}`:'')},
+  verComida:x=>{S.tab='com';S.act=null;S.f={v:'add',qty:1,q:x.name};if(x.txt)C.A.cgorec(x.id);else if(x.unit==='g')C.A.cgoprod(x.id);render();if(!x.txt&&x.unit!=='g')scrollTo(0,0)}});
 const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render,diaEntreno,semanaHecha});Object.assign(A,C.A,X.A);
 const M=Metas({S,raw,put,esc,kg,num,today,addDays,wd,SES,DAYS,historias,pesoMax,kilos,medidasDe,cumplido:d=>C.cumplido(d),uid,toast,fd,dowDe,A});Object.assign(A,M.A);
 function bump(k){const e=exNow(),d=draft(e);d.u=1;const v=num(d.ws[S.c??0]??d.w);ponPeso(d,S.c??0,kg(placa(e,v,k)??Math.max(0,(v??(e.kind==='barra'?20:0))+k*e.step)))}
@@ -1335,7 +1346,12 @@ function abduccionSentado(){const pie='Abducción de pie',sen='Abducción en má
   for(const[k,s]of Object.entries(raw.ses)){if(s.date<'2026-12-30'||!I.some(id=>s.e?.[id]?.name===pie))continue;
     put('ses',k,{...s,e:Object.fromEntries(Object.entries(s.e).map(([id,x])=>[id,I.includes(id)&&x.name===pie?{...x,name:sen}:x]))})}
   I.forEach(redraft);LS.set('sp-draft',S.draft);put('state','mig-abd',{ok:today()})}
-async function start(d){if(d?.tab)S={...S,...d};apply();jalonNeutro();abduccionSentado();render();
+// abrir en lo que toca: el entreno a tu hora, la comida el resto del día
+function loQueToca(){if(!DAYS().length||LS.get('sp-abrir')==='hoy')return'hoy';return queToca({enCurso:enCurso(),apuntaComida:Object.keys(raw.log).length>0,entrenoHoy:diaEntreno(today()),sesiones:SES(),ahora:new Date()})}
+function irALoQueToca(){const t=loQueToca(),d=enCurso();S.f=S.fo=S.del=S.form=null;S.check=false;S.act=S.day=S.date=null;S.tab=t;if(d){S.day=d.id}scrollTo(0,0)}
+let oculto=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){oculto=Date.now();return}
+  if(!oculto||Date.now()-oculto<18e5||LS.get('sp-abrir')==='hoy'||typing()||document.querySelector('.capa,#buscar,dialog[open]')||S.f?.v&&S.f.v!=='add'||!DAYS().length)return;irALoQueToca();render()});
+async function start(d){if(d?.tab)S={...S,...d};apply();jalonNeutro();abduccionSentado();if(!d?.tab)irALoQueToca();render();
   ready=true;render();navigator.storage?.persist?.();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 start();

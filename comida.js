@@ -615,7 +615,7 @@ const A={
  ccode(){const c=(S.f.d.code||'').replace(/\D/g,'');if(c.length<8)return toast('El número tiene al menos 8 cifras.');lookup(c)}
 };
 const $=id=>document.getElementById(id);
-return{A,tendencia,importar,protHoy(){const d=today();return{p:total(logs(d)).p,g:goal(d).p}},
+return{buscar(q){const a=S.f;S.f={q};const L=matches();S.f=a;return L},A,tendencia,importar,protHoy(){const d=today();return{p:total(logs(d)).p,g:goal(d).p}},
   view(){return({add,prod,dish,quick,goal:goals,scan,rec:receta,texto:escribir,nuevo,swap:cambio,plan:calendarioComidas,shop:listaCompra})[S.f?.v]?.()??dia()},
   cumplido,resumenNutri,diaNutri,
   after(){if(S.tab==='com')celebra();if(S.tab==='com'&&S.f?.v==='scan')camera();else stop()},
