@@ -6,12 +6,14 @@ const capa=(id,html)=>{cerrar(id);const d=document.createElement('div');d.id=id;
 const cerrar=id=>document.getElementById(id)?.remove();
 
 // ---------- récord: se llama al marcar una serie
+let REC=null;
 function record(ex,k){const d=draft(ex),w=num(d.ws[k]);if(!d.done[k]||!w||!(d.reps[k]>0))return;const h=hist(ex.id,S.date||today());if(!h.length)return;
   const max=Math.max(...h.map(pesoMax)),key=sid()+'|'+ex.id,V=LS.get('sp-pr')||{};if(!(w>max)||V[key]>=w)return;V[key]=w;LS.set('sp-pr',Object.fromEntries(Object.entries(V).slice(-60)));
   const confeti=Array.from({length:36},(_,i)=>`<i style="left:${(i*37)%100}%;background:${C[i%5]};animation-delay:${(i%9)*.09}s;animation-duration:${1.8+(i%5)*.25}s"></i>`).join('');
   const discos=[[20,150,'#3d6bff'],[14,120,'#2fbf71'],[11,92,'#fff'],[8,64,'#ff4a3d']];let x=96,g='<rect x="0" y="77" width="320" height="7" rx="3" fill="#8a97bd"/>';
   discos.forEach(([a,h,col],i)=>{for(const px of[x-a,320-x])g+=`<rect class="cae" style="animation-delay:${.15+i*.22}s" x="${px}" y="${80-h/2}" width="${a}" height="${h}" rx="5" fill="${col}"/>`;x-=a+3});
-  capa('record',`<div class="confeti" aria-hidden="true">${confeti}</div><p class="sello">Nuevo récord</p><div class="salto">+${kg(w-max)}<small> kg</small></div><h2>${esc(ex.name)}</h2><p>${kg(w)} kg × ${d.reps[k]}. Tu máximo era ${kg(max)} kg.</p><svg viewBox="0 0 320 160" aria-hidden="true">${g}</svg><button class="go" data-a="xcierra" data-v="record">Seguir</button>`);
+  capa('record',`<div class="confeti" aria-hidden="true">${confeti}</div><p class="sello">Nuevo récord</p><div class="salto">+${kg(w-max)}<small> kg</small></div><h2>${esc(ex.name)}</h2><p>${kg(w)} kg × ${d.reps[k]}. Tu máximo era ${kg(max)} kg.</p><svg viewBox="0 0 320 160" aria-hidden="true">${g}</svg><button class="go" data-a="xcierra" data-v="record">Seguir</button><button class="ant" data-a="xrec">Compartir récord</button>`);
+  REC={id:ex.id,name:ex.name,antes:max,w,reps:d.reps[k]};
   navigator.vibrate?.([80,60,200])}
 
 // ---------- músculos encendidos según las series hechas hoy
@@ -80,6 +82,7 @@ const M={
  gemelo:{a:'100,42 100,70 108,100 114,126 100,124 102,158 100,190',b:'100,26 100,54 108,84 114,110 100,108 102,142 100,174',fondo:'<path d="M94 196H130" stroke="#5a6890" stroke-width="7" stroke-linecap="round"/>'},
  lateral:{a:'100,40 100,68 74,98 70,130 100,122 84,156 78,190',b:'100,40 100,68 62,66 28,62 100,122 84,156 78,190',w:'manc',frente:1},
  posterior:{a:'140,82 122,96 128,130 130,160 74,116 98,150 94,190',b:'140,82 122,96 110,70 92,52 74,116 98,150 94,190',w:'manc'},
+ abdsentado:{a:'100,44 100,72 78,100 80,128 100,128 88,134 88,186',b:'100,44 100,72 78,100 80,128 100,128 58,138 52,186',fondo:'<path d="M100 54V136" stroke="#5a6890" stroke-width="44" stroke-linecap="round"/><path d="M66 146H134" stroke="#5a6890" stroke-width="10" stroke-linecap="round"/>',frente:1,peso:5},
  abduccion:{a:'96,42 96,70 112,94 130,104 96,122 96,156 96,190',b:'88,44 90,72 112,94 130,104 96,122 66,148 44,176',fondo:'<path d="M132 90V190" stroke="#5a6890" stroke-width="6"/>',dos:'108,154 106,190'},
  rotacion:{a:'100,40 100,68 100,104 84,112 100,122 102,156 100,190',b:'100,40 100,68 100,104 134,108 100,122 102,156 100,190',w:'cable:20,108'},
  pallof:{a:'100,40 100,68 90,102 114,90 100,122 110,156 104,190',b:'100,40 100,68 128,82 158,84 100,122 110,156 104,190',w:'cable:10,86'},
@@ -87,7 +90,7 @@ const M={
  bicho:{a:'34,160 56,170 58,138 60,108 110,174 118,134 150,136',b:'34,160 56,170 34,156 12,150 110,174 148,166 186,164',dos:'118,134 150,136',dosb:'118,134 150,136'},
  perro:{a:'54,98 72,112 74,146 76,180 130,116 130,178 166,182',b:'54,96 72,110 40,106 8,104 130,116 164,110 196,108',dos:'130,178 166,182',dosb:'130,178 166,182'},
  plancha:{a:'34,126 54,136 54,174 84,176 112,146 144,160 176,176',b:'34,122 54,132 54,174 84,176 112,138 144,156 176,176'}};
-const REGLAS=[[/pallof/,'pallof'],[/plancha/,'plancha'],[/bicho/,'bicho'],[/perro/,'perro'],[/lumbar/,'lumbar'],[/femoral/,'femoral'],[/rumano|peso muerto/,'rumano'],[/hip thrust|puente|elevacion de cadera/,'hip'],[/abduccion/,'abduccion'],[/cuadriceps/,'cuadriceps'],[/prensa|sentadilla|zancada/,'prensa'],[/gemelo/,'gemelo'],[/rotacion externa/,'rotacion'],[/posterior|pajaros|face pull/,'posterior'],[/lateral/,'lateral'],[/militar/,'militar'],[/sobre la cabeza|frances/,'copa'],[/triceps/,'triceps'],[/apertura|pec fly/,'aperturas'],[/fondos/,'fondos'],[/inclinado/,'inclinado'],[/banca|press de pecho|press plano/,'banca'],[/jalon|dominada|pullover/,'jalon'],[/remo a un brazo/,'remo1'],[/remo/,'remo'],[/curl/,'curl']];
+const REGLAS=[[/pallof/,'pallof'],[/plancha/,'plancha'],[/bicho/,'bicho'],[/perro/,'perro'],[/lumbar/,'lumbar'],[/femoral/,'femoral'],[/rumano|peso muerto/,'rumano'],[/hip thrust|puente|elevacion de cadera/,'hip'],[/abduccion.*sentad/,'abdsentado'],[/abduccion/,'abduccion'],[/cuadriceps/,'cuadriceps'],[/prensa|sentadilla|zancada/,'prensa'],[/gemelo/,'gemelo'],[/rotacion externa/,'rotacion'],[/posterior|pajaros|face pull/,'posterior'],[/lateral/,'lateral'],[/militar/,'militar'],[/sobre la cabeza|frances/,'copa'],[/triceps/,'triceps'],[/apertura|pec fly/,'aperturas'],[/fondos/,'fondos'],[/inclinado/,'inclinado'],[/banca|press de pecho|press plano/,'banca'],[/jalon|dominada|pullover/,'jalon'],[/remo a un brazo/,'remo1'],[/remo/,'remo'],[/curl/,'curl']];
 const clave=n=>REGLAS.find(r=>r[0].test(sinTildes(n)))?.[1];
 function muneco(k){const m=M[k],A=P(m.a),B=P(m.b),quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;
   const anim=(attr,x,y)=>x===y||quieto?'':`<animate attributeName="${attr}" values="${x};${y};${x}" dur="2.6s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`;
@@ -110,8 +113,9 @@ function muneco(k){const m=M[k],A=P(m.a),B=P(m.b),quieto=matchMedia('(prefers-re
 function como(ex,texto){const k=clave(ex.name);capa('como',`<button class="x" data-a="xcierra" data-v="como" aria-label="Cerrar">✕</button><h2 class="grande">${esc(ex.name)}</h2>${k?`<div class="escena">${muneco(k)}</div>`:''}<div class="texto">${texto}</div>`)}
 
 const A={xcierra(id){cerrar(id)},xmes(){abrirMes()},xsig(){if(H.i<H.n-1){H.i++;historia()}},xant(){if(H.i){H.i--;historia()}},
-  xshare(){const d=H.d;compartir({cifra:String(d.dias),uni:d.dias===1?'entreno':'entrenos',titulo:`Mi ${d.nombre.toLowerCase()}`,stats:[[nf(d.vol),'kg movidos'],[d.series,'series'],[d.estrella?MUS[d.estrella[0]].split(' ')[0]:'—','músculo estrella']],hot:d.hot})},
+  xshare(){const d=H.d;cerrar('historias');compartir.mes(d)},
+  xrec(){cerrar('record');if(REC)compartir.record(REC)},
   xver(){bienvenida(true)},
   xpaso(v){if(v){const[k,x]=v.split(':');W[k]=x}W.i++;paso()},xvuelve(){W.i--;paso()},
   xcrea(){cerrar('bienvenida');if(W.previa)return;plan().forEach(([n,...L],i)=>{const d=uid();L.forEach((e,j)=>put('ex',uid(),{...e,day:d,order:j}));put('days',d,{name:n,order:i})});S.tab='hoy';S.day=null;scrollTo(0,0)}};
-return{A,record,encendido,botonMes,bienvenida,como,muneco,clave,claves:Object.keys(M)}};
+return{A,datosMes,mesDe,record,encendido,botonMes,bienvenida,como,muneco,clave,claves:Object.keys(M)}};
