@@ -292,7 +292,7 @@ const DAYS=()=>Object.entries(raw.days).map(([id,d])=>({id,...d})).sort((a,b)=>a
  hist=(id,before)=>{const I=[id,...(raw.ex[id]?.h||[])];return SES().filter(s=>!before||s.date<before).flatMap(s=>{const k=I.find(i=>s.e?.[i]);return k?[{...s.e[k],date:s.date,deload:s.deload}]:[]})};
 const date=()=>S.date||today(),sid=()=>date()+'_'+S.day,cur=()=>raw.ses[sid()],
  dlOn=d=>{const x=raw.state.deload;return !!x&&d>=x.from&&d<x.until};
-function nextDay(){const D=DAYS(),l=SES().at(-1);if(l?.date===today()&&raw.days[l.day])return l.day;const px=proximo(today());
+function nextDay(){const D=DAYS(),l=SES().at(-1);if(l?.date===today()&&raw.days[l.day])return l.day;const elegida=raw.state['elige-'+today()]?.id;if(raw.days[elegida])return elegida;const px=proximo(today());
   if(px){// si la que toca por día de la semana ya está hecha esta semana, la siguiente sin hacer
     const lunes=addDays(today(),-wd(today())),hechas=new Set(SES().filter(s=>s.date>=lunes).map(s=>s.day)),P=D.filter(d=>!d.off&&dowDe(d)!=null).sort((a,b)=>(dowDe(a)-wd(today())+7)%7-(dowDe(b)-wd(today())+7)%7);
     return(P.find(d=>!hechas.has(d.id))||[...P].sort((a,b)=>dowDe(a)-dowDe(b))[0]).id}const i=l?D.findIndex(d=>d.id===l.day):-1;for(let k=1;k<=D.length;k++){const d=D[(i+k)%D.length];if(!d.off)return d.id}return D[0]?.id}
@@ -962,7 +962,11 @@ const nube=()=>!GH?`<div class="card"><h3>Copia automática en GitHub</h3><label
 // ---------- sesiones al reloj: se dejan en el repositorio privado y un proceso las sube a Garmin
 let RELOJ=null; // estado.json: resultado del último envío
 // cada sesión sale con los pesos de su próxima fecha: la que ya has hecho hoy pasa a la semana que viene
-const sesionesReloj=()=>{const antes=[S.date,S.day],t=today();try{return DAYS().filter(d=>!d.off).map(d=>{const dow=dowDe(d);let f=dow==null?t:addDays(t,(dow-wd(t)+7)%7);if(raw.ses[f+'_'+d.id]?.fin)f=addDays(f,dow==null?1:7);S.date=f;S.day=d.id;
+// la que muestra Hoy (elegida o recomendada, con sus minutos) sale con fecha de hoy
+const sesionesReloj=()=>{const antes=[S.date,S.day],t=today(),lunes=addDays(t,-wd(t)),hecha=d=>SES().some(s=>s.day===d.id&&s.date>=lunes&&s.date<=t&&s.fin),
+  hoyId=tipoHoy(t)==='ent'&&!SES().some(s=>s.date===t&&s.fin)?nextDay():null;try{return DAYS().filter(d=>!d.off||d.id===hoyId).map(d=>{const esHoy=d.id===hoyId,dow=esHoy?wd(t):dowDe(d);let f=dow==null?t:addDays(t,(dow-wd(t)+7)%7);
+  // no van dos el mismo día, ni se repite esta semana la que ya has hecho
+  if(!esHoy&&dow!=null&&((hoyId&&f===t)||(hecha(d)&&f<addDays(lunes,7))||raw.ses[f+'_'+d.id]?.fin))f=addDays(f,7);else if(!esHoy&&dow==null&&raw.ses[f+'_'+d.id]?.fin)f=addDays(f,1);S.date=f;S.day=d.id;
   return{nombre:d.name.replace(/ \(.*\)$/,''),dow,...(dow==null?{}:{fecha:f}),ejercicios:SESS(d.id,f||today()).map(e=>{const p=rx(e),seg=sinTildes(e.name).match(/cada repeticion, (\d+) segundos/),n=p.t[0]||e.lo;
     return{n:e.name,s:p.t.length,...(seg?{seg:n*Number(seg[1])}:{r:n}),kg:p.w>0?p.w:null,d:restSecs(e)}})}}).filter(x=>x.ejercicios.length)}finally{[S.date,S.day]=antes}};
 let enviando=false;
@@ -970,9 +974,12 @@ async function enviarReloj(auto){if(!GH||enviando)return;const L=sesionesReloj()
   if(auto&&firma===GH.enviado)return;enviando=true;
   try{const x=await gh('/contents/entrenos.json');if(!x.ok&&x.status!==404)throw x.status;const sha=x.ok?(await x.json()).sha:null,ts=Date.now();
     const y=await gh('/contents/entrenos.json',{method:'PUT',body:JSON.stringify({message:'entrenos '+today(),content:b64(JSON.stringify({ts,sesiones:L})),...(sha?{sha}:{})})});if(!y.ok)throw y.status;
-    GH.envio=ts;GH.enviado=firma;ghSave();toast(auto?'✓ Pesos nuevos enviados a Garmin':`✓ ${L.length} sesiones enviadas`)}catch(c){if(!auto)toast(typeof c==='number'?falloGh(c):'Sin conexión.')}finally{enviando=false}soft()}
+    GH.envio=ts;GH.enviado=firma;ghSave();toast(auto?'✓ Enviado a tu reloj':`✓ ${L.length} sesiones enviadas`)}catch(c){if(!auto)toast(typeof c==='number'?falloGh(c):'Sin conexión.')}finally{enviando=false}soft()}
 // solo si ya has usado «Enviar al reloj» y no estás a mitad de un entreno
 const autoEnviar=()=>{if(GH?.envio&&!S.act)enviarReloj(true)};
+// al elegir sesión o minutos en Hoy, se guarda la elección y se manda al reloj (espera por si sigues tocando)
+let trasElegir;
+function elegirHoy(){if(S.date)return;const t=today(),id=tipoHoy(t)==='ent'?S.day||nextDay():null;put('state','elige-'+t,id?{id}:null);clearTimeout(trasElegir);trasElegir=setTimeout(autoEnviar,3000)}
 async function estadoReloj(){if(!GH?.envio)return;try{const x=await gh('/contents/estado.json',{},'application/vnd.github.raw+json');if(!x.ok)return;const e=await x.json();if(JSON.stringify(e)!==JSON.stringify(RELOJ)){RELOJ=e;soft()}}catch{}}
 const relojEnvio=()=>{if(!GH)return'';const e=RELOJ&&RELOJ.envio===GH.envio?RELOJ:null;
   return`<div class="card"><h3>Enviar al reloj</h3><p class="dim">Tus sesiones van a Garmin Connect con los pesos de la próxima vez. Después del primer envío se actualizan solas al terminar cada entreno.</p><p><button class="go" data-a="reloj">Enviar al reloj</button></p>
@@ -1109,8 +1116,8 @@ const exNow=()=>actual(S.act),putEx=(e)=>{const{id,...d}=e;put('ex',id,d)};
 const redraft=id=>{for(const k in S.draft)if((!id||k.endsWith('|'+id))&&!S.draft[k].done.some(Boolean))delete S.draft[k]};
 const A={
  fo(v){const[k,x]=v.split('|');S.fo[k]=k==='o'?x:+x},foapply(){const F=S.fo;ponObjetivo(F.o,F.n,F.min);S.fo=null;S.tab='hoy';scrollTo(0,0);toast(`✓ Plan de ${F.o} aplicado`)},
- hoytipo(v){S.cd=null;A.ctipo(v);if(v==='ent'){S.day=null}},
- prisa(v){const k='prisa-'+date();put('state',k,raw.state[k]?.min===+v?null:{min:+v});redraft();S.act=null},
+ hoytipo(v){S.cd=null;A.ctipo(v);if(v==='ent'){S.day=null}else put('state','elige-'+today(),null);elegirHoy()},
+ prisa(v){const k='prisa-'+date();put('state',k,raw.state[k]?.min===+v?null:{min:+v});redraft();S.act=null;elegirHoy()},
  exp(){exportar()},
  reloj(){enviarReloj()},ics(){recordar()},rever(){S.rev=!S.rev},rvir(){S.tab='rut';S.rev=true;scrollTo(0,0)},
  rvap(v){const x=revision().L.find(y=>y.e.id===v);if(!x?.cambio)return;for(const y of EXS())if(y.name===x.e.name&&!raw.days[y.day]?.off){const{id,...e}=y;put('ex',id,{...e,...x.cambio})}toast('✓ Cambiado. Vuelve a enviar al reloj.')},
@@ -1125,7 +1132,7 @@ const A={
  pick(v){S.sd=v;S.month=v.slice(0,7);S.del=null;scrollTo(0,0)},mon(v){const[y,m]=S.month.split('-').map(Number);S.month=iso(new Date(y,m-1+ +v,1)).slice(0,7)},
  regd(){S.date=S.sd===today()?null:S.sd;S.day=S.act=null;S.tab='hoy';scrollTo(0,0)},
  delex(){if(S.del!==S.act)return S.del=S.act;S.del=null;const s=cur(),e={...s.e},k=exNow().id;delete e[k];delete S.draft[sid()+'|'+k];put('ses',sid(),Object.keys(e).length?{...s,e}:null);toast('Registro borrado')},
- exsel(v){S.sel=v;scrollTo(0,0)},res(){S.res=sid()},todos(){S.todos=true},todosej(){S.todosEj=S.todosEj===S.day?null:S.day},mus(v){S.mus=S.mus===v?null:v;if(v&&!FRENTE[v])S.cara='e';else if(v&&!ESPALDA[v])S.cara='d'},cara(v){S.cara=v},day(v){S.day=v;S.act=null},wk(v){S.wk=Math.min(0,(S.wk||0)+ +v)},ps(v){S.ps=v;S.del=null},wi(v){S.wi=Math.min(0,(S.wi||0)+ +v)},vista(v){S.vista=v;S.fa=S.fb=S.del=null},informe(){S.tab='prog';S.ps='inf';S.wi=0;scrollTo(0,0)},
+ exsel(v){S.sel=v;scrollTo(0,0)},res(){S.res=sid()},todos(){S.todos=true},todosej(){S.todosEj=S.todosEj===S.day?null:S.day},mus(v){S.mus=S.mus===v?null:v;if(v&&!FRENTE[v])S.cara='e';else if(v&&!ESPALDA[v])S.cara='d'},cara(v){S.cara=v},day(v){S.day=v;S.act=null;elegirHoy()},wk(v){S.wk=Math.min(0,(S.wk||0)+ +v)},ps(v){S.ps=v;S.del=null},wi(v){S.wi=Math.min(0,(S.wi||0)+ +v)},vista(v){S.vista=v;S.fa=S.fb=S.del=null},informe(){S.tab='prog';S.ps='inf';S.wi=0;scrollTo(0,0)},
  altura(){const v=num($('alt').value);if(!(v>=120&&v<=230))return toast('Revisa la altura.');put('state','perfil',{...raw.state.perfil,alt:v})},
  medir(){const d=today(),o={};for(const[k,n,lo,hi]of MEDIDAS){const t=$('m-'+k).value.trim();if(!t)continue;const v=Number(t.replace(',','.'));if(!(v>=lo&&v<=hi))return toast('Revisa: '+n);o[k]=v}
   const{w,waist,...resto}=o;put('body',d,w||waist?{...raw.body[d],...(w?{w}:{}),...(waist?{waist}:{})}:raw.body[d]||null);put('state','medidas-'+d,Object.keys(resto).length?resto:null);toast('✓ Medidas guardadas')},
