@@ -295,7 +295,7 @@ const date=()=>S.date||today(),sid=()=>date()+'_'+S.day,cur=()=>raw.ses[sid()],
 function nextDay(){const D=DAYS(),l=SES().at(-1);if(l?.date===today()&&raw.days[l.day])return l.day;const px=proximo(today());
   if(px){// si la que toca por día de la semana ya está hecha esta semana, la siguiente sin hacer
     const lunes=addDays(today(),-wd(today())),hechas=new Set(SES().filter(s=>s.date>=lunes).map(s=>s.day)),P=D.filter(d=>!d.off&&dowDe(d)!=null).sort((a,b)=>(dowDe(a)-wd(today())+7)%7-(dowDe(b)-wd(today())+7)%7);
-    return(P.find(d=>!hechas.has(d.id))||px.d).id}const i=l?D.findIndex(d=>d.id===l.day):-1;for(let k=1;k<=D.length;k++){const d=D[(i+k)%D.length];if(!d.off)return d.id}return D[0]?.id}
+    return(P.find(d=>!hechas.has(d.id))||[...P].sort((a,b)=>dowDe(a)-dowDe(b))[0]).id}const i=l?D.findIndex(d=>d.id===l.day):-1;for(let k=1;k<=D.length;k++){const d=D[(i+k)%D.length];if(!d.off)return d.id}return D[0]?.id}
 const ZONAS=()=>raw.state.plan?.zonas||[],
  dolorDe=(z,d)=>Object.entries(raw.state).filter(([k,v])=>k.startsWith('dolor-')&&v.z?.[z]!=null&&k.slice(6)<=d&&days(k.slice(6),d)<=7).sort().at(-1)?.[1].z[z];
 // ---------- objetivo, días y tiempo: cambian series, reparto y comida
@@ -504,7 +504,11 @@ function chequeo(){const x=raw.state['salud-'+today()]||{},P=raw.state['dolor-'+
 // ---------- días fijos de la semana
 const DOW=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'],wd=d=>(new Date(d+'T12:00').getDay()+6)%7;
 const dowDe=d=>{if(d.dow!=null)return d.dow<0?null:d.dow;if(!raw.state.plan||d.off)return null;const m=DOW.findIndex(n=>d.name.toLowerCase().includes('('+n+')'));return m<0?null:m};
-const tipoHoy=d=>raw.state['dia-'+d]?.t||(raw.state.semana?.d||['ent','ent','fun','ent','ent','des','des'])[wd(d)];
+// con todas las sesiones de la semana hechas, los días de entreno que sobran son de descanso
+function semanaHecha(d){const lunes=addDays(d,-wd(d)),D=DAYS().filter(x=>!x.off),h=new Set(SES().filter(s=>s.date>=lunes&&s.date<d).map(s=>s.day));return D.length>0&&D.every(x=>h.has(x.id))&&!SES().some(s=>s.date===d)}
+const tipoHoy=d=>{const e=raw.state['dia-'+d]?.t;if(e)return e;const t=(raw.state.semana?.d||['ent','ent','fun','ent','ent','des','des'])[wd(d)];return t==='ent'&&semanaHecha(d)?'des':t};
+// al completar la semana, los días que quedan ya no llevan pre-entreno en el plan de comidas
+function descansaResto(){for(let d=addDays(today(),1);wd(d)>wd(today());d=addDays(d,1)){const m=raw.state['menu-'+d];if(m?.pre&&tipoHoy(d)==='des'){const{pre,...x}=m;put('state','menu-'+d,x)}}}
 function proximo(f){const D=DAYS().filter(d=>!d.off&&dowDe(d)!=null);for(let k=0;k<7;k++){const x=(wd(f)+k)%7,d=D.find(d=>dowDe(d)===x);if(d)return{d,en:k}}return null}
 function addDays(f,n){const t=new Date(f+'T12:00');t.setDate(t.getDate()+n);return iso(t)}
 
@@ -721,7 +725,7 @@ const cuerpos=h=>`<div class="cuerpos">${silueta('d',h)}${silueta('e',h)}</div>`
 function racha(){const t=today(),A=SES(),lu=addDays(t,-wd(t));let n=0;for(let i=0;i<520;i++){const d=addDays(lu,-7*i);if(A.some(s=>s.date>=d&&s.date<=addDays(d,6)))n++;else if(i)break}return n}
 function voz(C_){if(date()!==today())return['Apuntar<br>otro día.',fdl(date())];
   if(C_?.fin)return['Hecho.<br>Buen trabajo.','Ahora toca comer y dormir bien.'];
-  const tp=tipoHoy(today());if(!C_&&tp!=='ent')return[`Hoy toca<br>${tp==='fun'?'funcional':'descansar'}.`,'Puedes cambiarlo aquí abajo.'];
+  const tp=tipoHoy(today());if(!C_&&tp!=='ent')return[`Hoy toca<br>${tp==='fun'?'funcional':'descansar'}.`,tp==='des'&&semanaHecha(today())?'Ya has hecho todas las sesiones de la semana.':'Puedes cambiarlo aquí abajo.'];
   const g=llegada();if(!g)return['Hoy toca<br>entrenar.','Sin datos del reloj todavía.'];
   return[{aprieta:'Hoy puedes<br>apretar.',normal:'Hoy, cumple<br>el plan.',suave:'Hoy, con<br>calma.'}[g.nivel],g.mal.length?g.mal.join(', ').replace(/^./,c=>c.toUpperCase())+'.':`${g.su?`Dormiste ${kg(g.su)} h y tus`:'Tus'} datos del reloj están bien.`]}
 let LOGRO=null;
@@ -1137,7 +1141,7 @@ const A={
  addset(){const d=draft(exNow());d.u=1;d.ws.push(d.ws.at(-1));d.reps.push(d.reps.at(-1));d.done.push(false)},
  ok(i){const d=draft(exNow());d.u=1;d.done[i]=!d.done[i]&&d.reps[i]>0;if(d.done[i]){startRest(exNow());X.record(exNow(),+i)}},pain(v){const[i,n]=v.split('-').map(Number),z=ZONAS()[i],k='dolor-'+today(),o=raw.state[k]?.z||{};put('state',k,{z:{...o,[z]:n}});redraft()},rir(v){const d=draft(exNow());d.u=1;d.rir=d.rir===+v?null:+v},
  save(){const ex=exNow(),o=ex.sub||ex.id;if(!guardar(ex))return;const L=SESS(S.day),sig=porHacer(L,o);scrollTo(0,0);if(sig){S.act=sig.id;toast(`✓ ${ex.name} guardado`)}else A.fin()},
- fin(){for(const e of pendientes(SESS(S.day)))guardar(e);const x=cur();if(!x)return toast('Marca al menos una serie.');put('ses',sid(),{...x,fin:Date.now()});stopRest();S.act=null;S.serie=null;scrollTo(0,0);subir();toast('✓ Sesión guardada');if(!x.fin&&x.date===today())animo(raw.ses[sid()]);autoEnviar()},
+ fin(){for(const e of pendientes(SESS(S.day)))guardar(e);const x=cur();if(!x)return toast('Marca al menos una serie.');put('ses',sid(),{...x,fin:Date.now()});descansaResto();stopRest();S.act=null;S.serie=null;scrollTo(0,0);subir();toast('✓ Sesión guardada');if(!x.fin&&x.date===today())animo(raw.ses[sid()]);autoEnviar()},
  lista(){S.act=S.serie=null;scrollTo(0,0)},cierraanimo(){document.getElementById('animo')?.remove()},
  start(){const x=raw.state['salud-'+today()]?.sueno,d=raw.state['dolor-'+today()]?.z||{};if(date()===today()&&!cur()&&(!x||ZONAS().some(z=>d[z]==null))){S.check=true;scrollTo(0,0)}else A.empezar()},
  check(){S.check=true;scrollTo(0,0)},nocheck(){S.check=false},
@@ -1165,7 +1169,7 @@ const diaEntreno=f=>{const L=SES().filter(s=>s.date===f);
   if(L.length)return{hecho:true,nombre:L.map(s=>s.dayName).join(' + '),series:sum(L.map(s=>sum(Object.values(s.e||{}).map(e=>e.reps.length))))};
   const id=f===today()?nextDay():null,d=raw.days[id];return d?{hecho:false,nombre:d.name,series:sum(SESS(id,f).map(e=>e.sets))}:null};
 const X=Extras({S,raw,put,esc,kg,num,today,addDays,SES,EXS,hist,pesoMax,historias,musculos,MUS,silueta,calientes,cuerpos,draft,sid,guardado,actual,toast,render,sum,uid,LS,compartir,TPL,sinTildes});
-const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render,diaEntreno});Object.assign(A,C.A,X.A);
+const C=Comida({S,raw,put,esc,kg,num,today,iso,fd,uid,toast,render,diaEntreno,semanaHecha});Object.assign(A,C.A,X.A);
 const M=Metas({S,raw,put,esc,kg,num,today,addDays,wd,SES,DAYS,historias,pesoMax,kilos,medidasDe,cumplido:d=>C.cumplido(d),uid,toast,fd,dowDe,A});Object.assign(A,M.A);
 function bump(k){const e=exNow(),d=draft(e);d.u=1;ponPeso(d,S.c??0,kg(Math.max(0,(num(d.ws[S.c??0]??d.w)??(e.kind==='barra'?20:0))+k*e.step)))}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const y=scrollY,sel=b.dataset.v===undefined?`[data-a="${b.dataset.a}"]`:`[data-a="${b.dataset.a}"][data-v="${b.dataset.v}"]`;const was=snap();A[b.dataset.a](b.dataset.v);if(b.dataset.a!=='back')track(was);late=false;render();if(b.dataset.a==='back')scrollTo(0,backY);if(!['tab','act','save','lista','start','empezar','check','edit','tpl','dl1','back','pick','regd'].includes(b.dataset.a)&&!/^(c(go|pick|padd|qadd|dsave|gsave)|q(ir|reto|meta|ver))/.test(b.dataset.a))scrollTo(0,y);document.querySelector(sel)?.focus({preventScroll:true})});
