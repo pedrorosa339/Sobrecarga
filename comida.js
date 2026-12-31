@@ -125,7 +125,7 @@ function dia(){if(date()===today()&&!raw.state['menu-'+today()]&&nutri().fase)ge
   m+=`<button class="go" data-a="cgoadd">Añadir ${L.length||hayPlan?'otra cosa':'comida'}</button>`;
   const noche=dormir(d,L,t,g);
   if(noche)m+=estadoDia(d)?.ok||t.kcal>g.kcal*1.1?noche:mas('noche',faltanMin()<=240?'Antes de dormir':'Cómo llegar a tu objetivo',noche);
-  if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();if(a.d)m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p><div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${g.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${g.kcal}</button></div></div>`}
+  if(g.kcal&&d===today()&&(!base.adj||shift(base.adj,14)<=d)){const a=advice();if(a.d)m+=`<div class="note"><p><b>Revisión de objetivos.</b> ${a.text}</p><div class="row"><button data-a="cadj" data-v="${a.d}">Pasar a ${base.kcal+a.d} kcal</button><button data-a="cadj" data-v="0">Dejar ${base.kcal}</button></div></div>`}
   m+=mas('tipo',`Tipo de día: ${TIPO[tipo].toLowerCase()}`,`<div class="opt" role="group" aria-label="Tipo de día">${Object.entries(TIPO).map(([k,n])=>`<button data-a="ctipo" data-v="${k}" aria-pressed="${tipo===k}">${n}</button>`).join('')}</div>${extra(d)?`<p class="dim">${extra(d)>0?'100 kcal más por ser día de entreno':'150 kcal menos por ser descanso'}.</p>`:''}`);
   m+=mas('supl','Suplementos',suplementos(d));
   m+=`<div class="enlaces"><button data-a="cgoplan">Preparar mañana</button><button data-a="cgogoal">Objetivos</button><button data-a="qir" data-v="medidas">Peso y cintura</button></div>`;
@@ -270,7 +270,7 @@ function sesion(d){const e=entreno(d);if(e?.hecho)return e.nombre;if(d<today()||
   for(let f=today();f<=d;f=shift(f,1)){const hecha=Object.values(raw.ses).find(x=>x.date===f);
     if(hecha){const j=D.findIndex(x=>x.id===hecha.day);if(j>=0)i=j}else if(tipoDia(f)==='ent')i++}
   return D[((i%D.length)+D.length)%D.length].name}
-const extra=d=>nutri().split?(tipoDia(d)==='des'?-150:100):0;
+const extra=d=>nutri().split!==false?(tipoDia(d)==='des'?-150:100):0;
 const goal=d=>{const g=nutri();return g.kcal?{...g,kcal:g.kcal+extra(d)}:g};
 function sugerencias(d,L){const g=goal(d),recetas=FOODS().filter(x=>x.fase);
   if(!recetas.length)return'<p class="dim">Importa tu recetario desde «Añadir comida» y aquí saldrán platos para cada comida.</p>';
@@ -476,7 +476,7 @@ function dish(){const F=S.f,d=F.d;
   <p id="cprev">${prevDish()}</p>${F.err?`<p class="bad" role="alert">${F.err}</p>`:''}<button class="go" data-a="cdsave">Guardar plato</button>${F.id?`<button class="link bad" data-a="cfdel">${S.del===F.id?'¿Seguro? Borrar plato':'Borrar plato'}</button>`:''}`]}
 
 function quick(){const d=S.f.d;return[back('Volver')+'<h1>A mano</h1>',`<div class="card">${field('name','Qué has comido',d.name,'')}<div class="g3" style="grid-template-columns:1fr 1fr">${field('kcal','Calorías',d.kcal)}${field('p','Proteína (g)',d.p)}</div></div>${S.f.err?`<p class="bad" role="alert">${S.f.err}</p>`:''}<button class="go" data-a="cqadd">Añadir</button>`]}
-function goals(){const d=S.f.d,F=raw.state.fases?.lista||[];return[back()+'<h1>Mis objetivos</h1>',`${F.length?`<h2 style="margin-top:8px">Fase</h2><div class="row">${F.map(x=>`<button data-a="cfase" data-v="${esc(x.fase)}" aria-pressed="${d.fase===x.fase}">${esc(x.fase)}</button>`).join('')}</div><p class="dim">Las cifras de cada fase son una propuesta: cámbialas si no te valen.</p>`:''}<div class="card">${field('kcal','Calorías al día',d.kcal,'numeric')}${field('p','Proteína al día (g)',d.p,'numeric')}<p class="dim">Para ganar músculo, la mejora se estanca hacia 1,6 g de proteína por kilo de peso y día, con un margen de 1,0 a 2,2 según la persona.</p><p><button data-a="csplit" aria-pressed="${!!d.split}">Más calorías en días de entreno</button></p><p class="dim">Suma 100 kcal los días de entreno y resta 150 los de descanso. Es un reparto práctico: no está demostrado que dé más músculo.</p></div>${S.f.err?`<p class="bad" role="alert">${S.f.err}</p>`:''}<button class="go" data-a="cgsave">Guardar objetivos</button>`]}
+function goals(){const d=S.f.d,F=raw.state.fases?.lista||[];return[back()+'<h1>Mis objetivos</h1>',`${F.length?`<h2 style="margin-top:8px">Fase</h2><div class="row">${F.map(x=>`<button data-a="cfase" data-v="${esc(x.fase)}" aria-pressed="${d.fase===x.fase}">${esc(x.fase)}</button>`).join('')}</div><p class="dim">Las cifras de cada fase son una propuesta: cámbialas si no te valen.</p>`:''}<div class="card">${field('kcal','Calorías al día',d.kcal,'numeric')}${field('p','Proteína al día (g)',d.p,'numeric')}<p class="dim">Para ganar músculo, la mejora se estanca hacia 1,6 g de proteína por kilo de peso y día, con un margen de 1,0 a 2,2 según la persona.</p><p><button data-a="csplit" aria-pressed="${d.split!==false}">Más calorías en días de entreno</button></p><p class="dim">Suma 100 kcal los días de entreno y resta 150 los de descanso. Es un reparto práctico: no está demostrado que dé más músculo.</p></div>${S.f.err?`<p class="bad" role="alert">${S.f.err}</p>`:''}<button class="go" data-a="cgsave">Guardar objetivos</button>`]}
 
 // ---------- código de barras
 let stream=null,timer=null,lib=null,busy=false,starting=false;
@@ -576,7 +576,7 @@ const A={
   ajustar(items,l.name,l.slot||'');S.f.reemplaza=v;S.f.ts=l.ts},
  cweek(v){const w=[...semana()],o=['ent','fun','des'];w[v]=o[(o.indexOf(w[v])+1)%3];put('state','semana',{d:w})},
  cfase(v){const x=raw.state.fases.lista.find(f=>f.fase===v);Object.assign(S.f.d,{fase:v,kcal:x.kcal,p:x.p})},
- csplit(){S.f.d.split=!S.f.d.split},
+ csplit(){S.f.d.split=S.f.d.split===false},
  cpick(v){const x=findFood(v);addLog(x,S.f.qty);go(null)},
  ccat(v){S.f.cat=v},cqty(v){S.f.qty=+v},
  cdel(v){if(S.del!==v)return S.del=v;S.del=null;const d=raw.log[v]?.date;put('log',v,null);if(d)anota(d)},
@@ -608,7 +608,7 @@ const A={
   if(nombre){id=uid();put('food',id,{name:nombre,unit:'r',n:1,...T,ing:L.flatMap(a=>a.x.unit==='g'?[{name:a.x.name,g:String(a.g),kcal:a.x.kcal,p:a.x.p,c:a.x.c,f:a.x.f}]:[]),src:'propio',editado:true,used:Date.now()})}
   addLog({id,name:nombre||L.map(a=>a.x.name.replace(/ \(.*?\)/,'')).join(', '),unit:'r',...T},1);toast('✓ Apuntado');go(null)},
  cqadd(){const d=S.f.d;S.f.err=!d.name?.trim()?'Escribe qué has comido.':num(d.kcal)==null?'Pon las calorías, aunque sean aproximadas.':'';if(S.f.err)return;addLog({name:d.name.trim(),unit:'r',kcal:N(d.kcal),p:N(d.p),c:0,f:0},1);go(null)},
- cgsave(){const d=S.f.d,k=Math.round(N(d.kcal)),p=Math.round(N(d.p));S.f.err=k<1000||k>6000?'Las calorías deben estar entre 1000 y 6000.':p<30||p>400?'La proteína debe estar entre 30 y 400 g.':'';if(S.f.err)return;put('state','nutri',{kcal:k,p,adj:today(),...(d.fase?{fase:d.fase}:{}),...(d.split?{split:true}:{})});go(null)},
+ cgsave(){const d=S.f.d,k=Math.round(N(d.kcal)),p=Math.round(N(d.p));S.f.err=k<1000||k>6000?'Las calorías deben estar entre 1000 y 6000.':p<30||p>400?'La proteína debe estar entre 30 y 400 g.':'';if(S.f.err)return;put('state','nutri',{kcal:k,p,adj:today(),...(d.fase?{fase:d.fase}:{}),...(d.split===false?{split:false}:{})});go(null)},
  cadj(v){const g=nutri();put('state','nutri',{...g,kcal:g.kcal+ +v,adj:today()})},
  cbody(){const w=num(document.getElementById('c-bw').value),c=num(document.getElementById('c-bc').value),d=date();
   if((w!=null&&(w<30||w>300))||(c!=null&&(c<40||c>200)))return toast('Revisa las medidas.');put('body',d,w||c?{...(w?{w}:{}),...(c?{waist:c}:{})}:null);toast('✓ Medidas guardadas')},
